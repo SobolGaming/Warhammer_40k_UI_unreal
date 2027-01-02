@@ -25,6 +25,7 @@ namespace LiveCoreDeploymentTest
 {
     FString Projection(int32 Count);
     FString NormalProjection(int32 Count);
+    FString AdvanceProjection(int32 Count, int32 Bonus);
     FString ReserveProjection(int32 Count, const TCHAR* Kind);
 }
 
@@ -2412,8 +2413,8 @@ static bool HasMovementUnits496(const FLiveCoreState& State)
 }
 
 // Defined alongside the shared path fixtures below.
-static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Control,
-    const FSetupSnapshot& Action, const FString& ViewAction);
+static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Action, const FString& ViewAction, ELiveCoreGroundAction Motion);
 
 // Extend the existing Fixed game. Keep the original setup, identity and handoff history.
 static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
@@ -2475,11 +2476,11 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     if (!Submit(Start, Action, MoveScouts, ViewAction, true)) { return false; }
     const auto Prompt = State.SetupPrompt(true, false);
     const auto Stale = State.OpeningButtonOffer();
-    if (!Test.TestTrue(TEXT("Movement / the reordered offer enables Normal Move and Remain Stationary"),
+    if (!Test.TestTrue(TEXT("Movement / the reordered offer enables Normal Move, Advance and Remain Stationary"),
         Prompt && FString(Prompt->Title) == TEXT("Movement") && Stale && Stale == State.FixedMovementOffer &&
         State.RequestType == TEXT("select_movement_action") && State.Options.Num() == 4 &&
         State.FiniteOptionLabel(0) == FString(TEXT("Normal Move   /   ")) + MoveScouts && State.HasAvailableOption(TEXT("normal_move")) &&
-        State.FiniteOptionLabel(1) == FString(TEXT("Advance   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("advance")) &&
+        State.FiniteOptionLabel(1) == FString(TEXT("Advance   /   ")) + MoveScouts && State.HasAvailableOption(TEXT("advance")) &&
         State.FiniteOptionLabel(2) == FString(TEXT("Fall Back - Ordered Retreat   /   ")) + MoveScouts &&
         !State.HasAvailableOption(TEXT("fall_back:ordered_retreat")) &&
         State.Options.Last().Id == HoldScouts && State.HasAvailableOption(HoldScouts) &&
@@ -2493,13 +2494,16 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     Attempts.Reset();
     Client.SubmitOption(HoldScouts, Stale);
     Client.SubmitOption(TEXT("normal_move"), Stale);
-    Client.SubmitOption(TEXT("advance"), State.OpeningButtonOffer());
+    Client.SubmitOption(TEXT("advance"), Stale);
     Client.SubmitOption(TEXT("fall_back:ordered_retreat"), State.OpeningButtonOffer());
     if (!Test.TestTrue(TEXT("Movement / no write from stale clicks or disabled actions"),
         Attempts.IsEmpty() && State.HasAvailableOption(HoldScouts) && Access::PendingBody(Client).IsEmpty())) { return false; }
 
-    if (!CheckNormalPath496(Test, Control, Action, ViewAction) ||
-        !Submit(Action, Remaining, HoldScouts, Setup(Control, Remaining), false)) { return false; }
+    for (const auto Motion : {ELiveCoreGroundAction::NormalMove, ELiveCoreGroundAction::Advance})
+    {
+        if (!CheckMovementPath496(Test, Control, Action, ViewAction, Motion)) { return false; }
+    }
+    if (!Submit(Action, Remaining, HoldScouts, Setup(Control, Remaining), false)) { return false; }
     const auto Later = ReserveUnitRows(State);
     if (!Test.TestTrue(TEXT("Movement / the smaller reordered offer replaces the earlier list and reserve bindings"),
         HasMovementUnits496(State) && State.Options.Num() == 2 && Later.Num() == 2 &&
@@ -13601,12 +13605,12 @@ static FString WiderBoard495(const FString& Original)
     return DrawJson(Root);
 }
 
-static FString WithNormalPath(const FControl& Control, const FString& Base, const TCHAR* Actor, const TCHAR* Unit,
-    const TCHAR* Id, const TCHAR* Action, bool bRetry)
+static FString WithMovementPath(const FControl& Control, const FString& Base, const TCHAR* Actor, const TCHAR* Unit,
+    const TCHAR* Id, const TCHAR* Action, bool bRetry, const FString& PathTemplate = LiveCoreDeploymentTest::NormalProjection(5))
 {
     TSharedPtr<FJsonObject> Root, Source;
     Wire::FReadError Error;
-    const auto Shape = LiveCoreDeploymentTest::NormalProjection(5)
+    const auto Shape = PathTemplate
         .Replace(TEXT("player-a"), Actor).Replace(TEXT("move-1"), Id).Replace(TEXT("unit-1"), Unit)
         .Replace(TEXT("game-1"), *Control.Game).Replace(TEXT("source-1"), Action).Replace(TEXT("result-1"), ActionResult);
     if (!Wire::ParseObject(Base, Root, Error) || !Wire::ParseObject(Shape, Source, Error)) { return {}; }
@@ -13629,12 +13633,12 @@ static FString WithNormalPath(const FControl& Control, const FString& Base, cons
 static FString PathView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bViewerB, bool bRetry)
 {
     const auto* Id = bViewerB ? (bRetry ? RedeployBRequest : RedeployRequest) : (bRetry ? LastPlace : APlace);
-    return WithNormalPath(Control, PairView(Test, Control, Revision, EHold::ScoutAction, bViewerB), TEXT("player-a"),
+    return WithMovementPath(Control, PairView(Test, Control, Revision, EHold::ScoutAction, bViewerB), TEXT("player-a"),
         MoveScouts, Id, bViewerB ? PrebattleBRequest : HoldAlias(EHold::ScoutAction), bRetry);
 }
 
-static FString NormalPathStatus(const FControl& Control, int32 Revision, bool bViewerB, bool bRetry, const FString& Command,
-    const TCHAR* Actor, const TCHAR* Unit, const TCHAR* Id, const TCHAR* Next)
+static FString MovementPathStatus(const FControl& Control, int32 Revision, bool bViewerB, bool bRetry, const FString& Command,
+    const TCHAR* Actor, const TCHAR* Unit, const TCHAR* Id, const TCHAR* Next, const TCHAR* ActionId = NormalId)
 {
     const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-move")) : Command, bRetry,
         Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"), Actor, PathType, Id);
@@ -13647,15 +13651,17 @@ static FString NormalPathStatus(const FControl& Control, int32 Revision, bool bV
         Root->SetBoolField(TEXT("accepted"), false);
         Root->SetStringField(TEXT("outcome_code"), TEXT("proposal_invalid"));
         TSharedPtr<FJsonObject> Status;
+        const TCHAR* Message = FCString::Strcmp(ActionId, NormalId) == 0 ?
+            TEXT("Normal Move path is invalid.") : TEXT("Advance path is invalid.");
         const auto Body = FString::Printf(TEXT(R"({
             "status_kind":"invalid","stage":"battle","actor_id":null,"decision_type":null,"pending_request_id":null,
-            "message":"Normal Move path is invalid.","payload":{"battle_round":1,"phase":"movement",
+            "message":"%s","payload":{"battle_round":1,"phase":"movement",
                 "phase_body_status":"movement_proposal_invalid","active_player_id":"%s",
-                "unit_instance_id":"%s","movement_phase_action":"normal_move","next_request_id":"%s",
+                "unit_instance_id":"%s","movement_phase_action":"%s","next_request_id":"%s",
                 "violation_code":"movement_distance_exceeded","proposal_validation":{
-                    "proposal_kind":"normal_move","proposal_request_id":"%s","status":"invalid","is_valid":false,
+                    "proposal_kind":"%s","proposal_request_id":"%s","status":"invalid","is_valid":false,
                     "violations":[{"violation_code":"movement_distance_exceeded","field":"witness",
-                        "message":"Normal Move path is invalid."}]}}})"), Actor, Unit, Next, Id);
+                        "message":"%s"}]}}})"), Message, Actor, Unit, ActionId, Next, ActionId, Id, Message);
         if (!Wire::ParseObject(Body, Status, Error)) { return {}; }
         Session->SetObjectField(TEXT("lifecycle_status"), Status);
     }
@@ -13664,7 +13670,7 @@ static FString NormalPathStatus(const FControl& Control, int32 Revision, bool bV
 
 static FString PathStatus(const FControl& Control, int32 Revision, bool bViewerB, bool bRetry, const FString& Command = {})
 {
-    return NormalPathStatus(Control, Revision, bViewerB, bRetry, Command, TEXT("player-a"), MoveScouts,
+    return MovementPathStatus(Control, Revision, bViewerB, bRetry, Command, TEXT("player-a"), MoveScouts,
         bViewerB ? RedeployRequest : APlace, bViewerB ? RedeployBRequest : LastPlace);
 }
 
@@ -13727,16 +13733,17 @@ static TArray<Warhammer::LiveCore::FDeploymentRow> PathRows(const FLiveCoreDeplo
 }
 
 static bool ReviewedPath(const Wire::FCommandEnvelope& Posted, const FLiveCoreDeploymentRequest& Offer, bool bDetour,
-    double EndFacing = 25, bool bMoverB = false)
+    double EndFacing = 25, bool bMoverB = false, const TCHAR* ActionId = NormalId)
 {
+    const TCHAR* Mode = FCString::Strcmp(ActionId, NormalId) == 0 ? TEXT("normal") : TEXT("advance");
     const auto Payload = Posted.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
     const auto& Paths = Payload->GetObjectField(TEXT("witness"))->GetArrayField(TEXT("model_paths"));
     if (!Posted.RequestId || *Posted.RequestId != Offer.RequestId || Posted.ExpectedSessionRevision != Offer.Revision ||
         Posted.SubmissionKind != TEXT("parameterized_payload") || Payload->Values.Num() != 6 ||
         Payload->GetStringField(TEXT("proposal_request_id")) != Offer.RequestId ||
-        Payload->GetStringField(TEXT("proposal_kind")) != NormalId ||
+        Payload->GetStringField(TEXT("proposal_kind")) != ActionId ||
         Payload->GetStringField(TEXT("unit_instance_id")) != (bMoverB ? BetaScouts : MoveScouts) ||
-        Payload->GetStringField(TEXT("movement_phase_action")) != NormalId || Payload->GetStringField(TEXT("movement_mode")) != TEXT("normal") ||
+        Payload->GetStringField(TEXT("movement_phase_action")) != ActionId || Payload->GetStringField(TEXT("movement_mode")) != Mode ||
         Paths.Num() != 5 || Offer.Members.Num() != 5) { return false; }
     for (int32 Index = 0; Index < Paths.Num(); ++Index)
     {
@@ -13762,37 +13769,48 @@ static bool ReviewedPath(const Wire::FCommandEnvelope& Posted, const FLiveCoreDe
 
 namespace Profile496Tests
 {
-static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Control,
-    const FSetupSnapshot& Action, const FString& ViewAction)
+static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Action, const FString& ViewAction, ELiveCoreGroundAction Motion)
 {
     using namespace Warhammer::LiveCore;
+    const bool bAdvance = Motion == ELiveCoreGroundAction::Advance;
+    const TCHAR* ActionId = bAdvance ? TEXT("advance") : NormalId;
     TArray<FOpenRequestAttempt> Reads;
     auto Client = MakeShared<FLiveCoreSession>(Launch);
     Access::HoldRequests(Client.Get(), Reads);
     const auto& State = Client->GetState();
     const auto Check = [&](const TCHAR* Step, bool bOk)
     {
-        return Test.TestTrue(FString(TEXT("Normal Move 49.6 / ")) + Step, bOk);
+        return Test.TestTrue(FString(bAdvance ? TEXT("Advance 49.6 / ") : TEXT("Normal Move 49.6 / ")) + Step, bOk);
     };
     Client->OpenExistingSession(Endpoint, Control.Id, Action.Viewer());
     if (!Check(TEXT("reopen the issued unit action"),
         Access::Respond(Client.Get(), 200, Delivery(Control, Action)) && Access::Respond(Client.Get(), 200, ViewAction) &&
-        State.Error.IsEmpty() && State.HasAvailableOption(NormalId) && State.OpeningButtonOffer())) { return false; }
+        State.Error.IsEmpty() && State.HasAvailableOption(ActionId) && State.OpeningButtonOffer())) { return false; }
 
     auto Path = Action;
     Path.Next = EAfterPlacement496::FixedPath;
     Path.Revision += 5;
-    const auto PathView496 = [&](FSetupSnapshot View)
+    // The roll request, physical die, source action and result have distinct
+    // viewer identities. Corrections retain them even when the path ID changes.
+    const auto RollRequest = [](bool bViewerB)
+    { return TEXT("view-request-") + FString::ChrN(62, bViewerB ? TEXT('e') : TEXT('d')) + TEXT("07"); };
+    const auto RollId = [](bool bViewerB)
+    { return TEXT("view-roll-") + FString::ChrN(64, bViewerB ? TEXT('b') : TEXT('a')); };
+    const auto Shape = bAdvance ? LiveCoreDeploymentTest::AdvanceProjection(5, 4) : LiveCoreDeploymentTest::NormalProjection(5);
+    const auto PathView496 = [&](const FSetupSnapshot& View)
     {
         auto Source = Action;
         Source.bB = View.bB;
-        return WithNormalPath(Control, Setup(Control, View), Action.Viewer(), MoveScouts, View.Alias(),
-            Source.Alias(), View.Next == EAfterPlacement496::FixedRetry).Replace(ActionResult, Source.ResultAlias());
+        const auto Issued = bAdvance ? Shape.Replace(TEXT("result-1:advance-roll"), *RollRequest(View.bB))
+            .Replace(TEXT("die-1"), *RollId(View.bB)) : Shape;
+        return WithMovementPath(Control, Setup(Control, View), Action.Viewer(), MoveScouts, View.Alias(),
+            Source.Alias(), View.Next == EAfterPlacement496::FixedRetry, Issued).Replace(ActionResult, Source.ResultAlias());
     };
     const auto PathBody = PathView496(Path);
     const auto Button = State.OpeningButtonOffer();
     Reads.Reset();
-    Client->SubmitOption(NormalId, Button);
+    Client->SubmitOption(ActionId, Button);
     Client->SubmitOption(HoldScouts, Button);
     Wire::FReadError Error;
     Wire::FCommandEnvelope Move, Attempt, Corrected;
@@ -13801,11 +13819,32 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         Reads.Num() == 1 && Reads[0].bMutation && NoActions(State) &&
         Wire::ReadCommandEnvelope(Sent, Move, Error, Wire::EWireProfile::Contract49) &&
         Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Move.CommandId, Action.Revision,
-            Action.Alias(), NormalId), ESearchCase::CaseSensitive) &&
+            Action.Alias(), ActionId), ESearchCase::CaseSensitive) &&
         Access::Respond(Client.Get(), 200, Delivery(Control, Path, EReply::Accepted, Move.CommandId, Action.Cursor())) &&
-        State.bLastCommandAccepted && NoActions(State) && Access::Respond(Client.Get(), 200, PathBody) &&
+        State.bLastCommandAccepted && NoActions(State))) { return false; }
+    if (bAdvance)
+    {
+        const auto RejectAndRefresh = [&](const TCHAR* Step, const FString& Bad)
+        {
+            if (!Check(Step, !Bad.IsEmpty() && Bad != PathBody && Access::Respond(Client.Get(), 200, Bad) &&
+                !State.Error.IsEmpty() && NoActions(State) && Client->CanRefresh())) { return false; }
+            Client->Refresh();
+            return Check(TEXT("retry the same path header without exposing a command"),
+                Access::Respond(Client.Get(), 200, Delivery(Control, Path)) && NoActions(State));
+        };
+        const auto OtherMode = WithMovementPath(Control, Setup(Control, Path), Action.Viewer(), MoveScouts,
+            Path.Alias(), Action.Alias(), false).Replace(ActionResult, Action.ResultAlias());
+        if (!RejectAndRefresh(TEXT("a Normal Move cannot answer the selected Advance"), OtherMode) ||
+            !RejectAndRefresh(TEXT("reject an unprojected roll request"), PathBody.Replace(*RollRequest(false), TEXT("raw-request"))) ||
+            !RejectAndRefresh(TEXT("reject unprojected die references"), PathBody.Replace(*RollId(false), TEXT("raw-roll"))))
+        { return false; }
+    }
+    if (!Check(TEXT("only the chosen movement path and its issued roll become editable"),
+        Access::Respond(Client.Get(), 200, PathBody) &&
         State.Error.IsEmpty() && State.RequestId == Path.Alias() && State.RequestType == PathType &&
-        State.Deployment && State.Deployment->IsNormalMove() && State.Deployment->Members.Num() == 5 &&
+        State.Deployment && State.Deployment->Action == Motion && State.Deployment->Members.Num() == 5 &&
+        State.Deployment->AdvanceBonusInches == (bAdvance ? 4 : 0) &&
+        State.Deployment->AdvanceRollDigest.IsEmpty() == !bAdvance &&
         State.Options.IsEmpty() && !State.FixedMovementOffer && State.AcceptedActionCount == 1)) { return false; }
 
     const auto Old = *State.Deployment;
@@ -13833,15 +13872,22 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
     auto Changed = Offer;
     Changed.Members.Last().StartInches.Y += 1;
     Reads.Reset();
-    Client->SubmitOption(NormalId, Button);
+    Client->SubmitOption(ActionId, Button);
     if (!Check(TEXT("a stale button or changed model start cannot send"),
         Draft.Review(Offer, PathRows(Offer, true)) && !Client->SubmitDeployment(Changed, Draft.Poses) && Reads.IsEmpty()))
     { return false; }
+    if (bAdvance)
+    {
+        Changed = Offer;
+        Changed.AdvanceRollDigest = FString::ChrN(64, TEXT('c'));
+        if (!Check(TEXT("another roll cannot reuse the reviewed path"),
+            !Client->SubmitDeployment(Changed, Draft.Poses) && Reads.IsEmpty())) { return false; }
+    }
     if (!Check(TEXT("post the bound starts, intermediate pose and endpoints once"),
         Client->SubmitDeployment(Offer, Draft.Poses) && !Client->SubmitDeployment(Offer, Draft.Poses) &&
         Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && Access::UsesPlayerACredential(Client.Get()) &&
         Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Attempt, Error, Wire::EWireProfile::Contract49) &&
-        ReviewedPath(Attempt, Offer, true) && NoActions(State))) { return false; }
+        ReviewedPath(Attempt, Offer, true, 25, false, ActionId) && NoActions(State))) { return false; }
     Draft.Stage = FDeploymentDraft::EStage::Submitted;
 
     // Keep the 49.6 checkpoint, actor and cursor. Only the public invalid-path lifecycle is shared.
@@ -13850,8 +13896,8 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
     Retry.Revision += 9;
     TSharedPtr<FJsonObject> Invalid, Rejection;
     if (!Check(TEXT("construct the committed 422 with an issued replacement request"),
-        Wire::ParseObject(NormalPathStatus(Control, Retry.Revision, false, true, {}, Action.Viewer(), MoveScouts,
-            Path.Alias(), Retry.Alias()), Invalid, Error) &&
+        Wire::ParseObject(MovementPathStatus(Control, Retry.Revision, false, true, {}, Action.Viewer(), MoveScouts,
+            Path.Alias(), Retry.Alias(), ActionId), Invalid, Error) &&
         Wire::ParseObject(Delivery(Control, Retry, EReply::Recorded, Attempt.CommandId, Path.Cursor()), Rejection, Error)))
     { return false; }
     Rejection->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision"));
@@ -13859,8 +13905,10 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
     Session->SetObjectField(TEXT("lifecycle_status"), Invalid->GetObjectField(TEXT("lifecycle_status")));
     const auto Receipt = DrawJson(Rejection);
     const auto Original = Access::PendingBody(Client.Get());
-    if (!Check(TEXT("a reused retry ID leaves the exact original path locked for reconciliation"),
-        Access::Respond(Client.Get(), 422, Receipt.Replace(Retry.Alias(), Path.Alias())) &&
+    const auto WrongRefusal = bAdvance ? Receipt.Replace(ActionId, NormalId, ESearchCase::CaseSensitive)
+        .Replace(TEXT("Advance path"), TEXT("Normal Move path")) : Receipt.Replace(Retry.Alias(), Path.Alias());
+    if (!Check(TEXT("a different action or reused retry ID leaves the original path locked for reconciliation"),
+        WrongRefusal != Receipt && Access::Respond(Client.Get(), 422, WrongRefusal) &&
         State.bUnknown && State.bCanReconcile && NoActions(State) && !Client->CanBeginPlayerHandoff() &&
         Reconcile(Client.Get(), Reads, false, DrawJson(Session), true) &&
         Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
@@ -13870,17 +13918,20 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         !State.bLastCommandAccepted && State.AcceptedActionCount == 0 && State.SessionRevision == Retry.Revision &&
         Reads.Num() == 1 && !Reads[0].bMutation && Reads[0].Path.EndsWith(TEXT("/projection")) &&
         Access::PendingBody(Client.Get()).IsEmpty() && NoActions(State))) { return false; }
-    // Both proposal copies can agree with each other yet cite a different
-    // action result. Fail closed until a new authenticated read matches.
-    const auto ChangedResult = PathView496(Retry).Replace(Action.ResultAlias(), ActionResult);
-    if (!Check(TEXT("correction must preserve the selected action and result"),
-        Access::Respond(Client.Get(), 200, ChangedResult) && !State.Error.IsEmpty() &&
+    // Both proposal copies can agree yet cite another result or a different
+    // die with the same bonus. Only the original context can be corrected.
+    const auto RetryProjection = PathView496(Retry);
+    const auto ChangedResult = bAdvance ? RetryProjection.Replace(*RollId(false), *RollId(true)) :
+        RetryProjection.Replace(Action.ResultAlias(), ActionResult);
+    if (!Check(TEXT("correction must preserve the selected action, result and physical roll"),
+        ChangedResult != RetryProjection && Access::Respond(Client.Get(), 200, ChangedResult) && !State.Error.IsEmpty() &&
         NoActions(State) && Client->CanRefresh())) { return false; }
     Client->Refresh();
     if (!Check(TEXT("the retry header is still bound to the recorded violation"),
         Access::Respond(Client.Get(), 200, DrawJson(Session)) && NoActions(State))) { return false; }
     if (!Check(TEXT("the server violation and unchanged starts accompany the fresh proposal"),
-        Access::Respond(Client.Get(), 200, PathView496(Retry)) && State.Deployment && State.RequestId == Retry.Alias() &&
+        Access::Respond(Client.Get(), 200, RetryProjection) && State.Deployment && State.RequestId == Retry.Alias() &&
+        State.Deployment->Action == Motion && State.Deployment->AdvanceRollDigest == Offer.AdvanceRollDigest &&
         State.Deployment->Members == Offer.Members && State.Error.Contains(TEXT("422")) &&
         State.Error.Contains(TEXT("movement_distance_exceeded")) && !Client->SubmitDeployment(Offer, Draft.Poses)))
     { return false; }
@@ -13891,7 +13942,7 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() && Draft.Review(Fresh, PathRows(Fresh, false)) &&
         Client->SubmitDeployment(Fresh, Draft.Poses) && Reads.Num() == 1 && Reads[0].bMutation &&
         Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Corrected, Error, Wire::EWireProfile::Contract49) &&
-        Corrected.CommandId != Attempt.CommandId && ReviewedPath(Corrected, Fresh, false))) { return false; }
+        Corrected.CommandId != Attempt.CommandId && ReviewedPath(Corrected, Fresh, false, 25, false, ActionId))) { return false; }
 
     auto After = Retry;
     After.Next = EAfterPlacement496::FixedRemaining;
@@ -13917,6 +13968,9 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         { return false; }
     }
     Client->Shutdown();
+
+    // Exercise the shared skipped-view, external-move and reopen matrix once.
+    if (bAdvance) { return true; }
 
     // The finite choice and the typed path are distinct commands. A
     // second device can answer the path before our first projection GET.
@@ -14017,7 +14071,7 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
             Access::Respond(OnDevice.Get(), 200, Body);
     };
     TSharedPtr<FJsonObject> VehicleProposal;
-    if (!Wire::ParseObject(WithNormalPath(Control, Setup(Control, Proposed), Action.Viewer(), MoveVehicle,
+    if (!Wire::ParseObject(WithMovementPath(Control, Setup(Control, Proposed), Action.Viewer(), MoveVehicle,
         Proposed.Alias(), Witnessed.Alias(), false), VehicleProposal, Error)) { return false; }
     VehicleProposal->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"))->
         GetObjectField(TEXT("interaction"))->SetArrayField(TEXT("selected_or_acting_entity_ids"),
@@ -14055,7 +14109,7 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         {
             TSharedPtr<FJsonObject> Envelope, Status;
             if (!Wire::ParseObject(Stale, Envelope, Error) ||
-                !Wire::ParseObject(NormalPathStatus(Control, After.Revision, false, true, {}, Action.Viewer(),
+                !Wire::ParseObject(MovementPathStatus(Control, After.Revision, false, true, {}, Action.Viewer(),
                     MoveScouts, Retry.Alias(), Path.Alias()), Status, Error)) { return false; }
             Envelope->GetObjectField(TEXT("session"))->SetObjectField(TEXT("lifecycle_status"),
                 Status->GetObjectField(TEXT("lifecycle_status")));
@@ -26314,7 +26368,7 @@ static const TCHAR* BPathId(bool bViewerB, bool bRetry)
 
 static FString BPathStatus(const FControl& Control, int32 Revision, bool bViewerB, bool bRetry, const FString& Command = {})
 {
-    return NormalPathStatus(Control, Revision, bViewerB, bRetry, Command, TEXT("player-b"), BetaScouts,
+    return MovementPathStatus(Control, Revision, bViewerB, bRetry, Command, TEXT("player-b"), BetaScouts,
         BPathId(bViewerB, false), BPathId(bViewerB, true));
 }
 
@@ -26322,7 +26376,7 @@ static FString BPathView(FAutomationTestBase& Test, const FControl& Control, int
     bool bMovedA = false)
 {
     const auto& Action = PairStages[3];
-    return WithNormalPath(Control, PairRoundView(Test, Control, Action, Revision, bViewerB, bMovedA),
+    return WithMovementPath(Control, PairRoundView(Test, Control, Action, Revision, bViewerB, bMovedA),
         Action.Actor(), BetaScouts, BPathId(bViewerB, bRetry), Action.Request(bViewerB), bRetry);
 }
 
@@ -26661,7 +26715,7 @@ bool FLiveCoreBScoutNormalRetry495Test::RunTest(const FString&)
         ReviewedPath(Sent, Old, true, 180, true))) { return false; }
     const auto Rejected = BPathStatus(Control, 73, true, true, Sent.CommandId);
     const auto* Next = BPathId(true, true);
-    const auto WrongActor = NormalPathStatus(Control, 73, true, true, Sent.CommandId, TEXT("player-a"),
+    const auto WrongActor = MovementPathStatus(Control, 73, true, true, Sent.CommandId, TEXT("player-a"),
         MoveScouts, *Old.RequestId, Next);
     for (const auto& Bad : {WrongActor, Rejected.Replace(BetaScouts, MoveScouts),
         Rejected.Replace(Next, *Old.RequestId), Rejected.Replace(Next, PairStages[3].Request(true))})

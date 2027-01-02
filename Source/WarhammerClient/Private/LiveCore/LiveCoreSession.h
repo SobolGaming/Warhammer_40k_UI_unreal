@@ -264,7 +264,7 @@ struct FLiveCoreWaypoint
 
 struct FLiveCoreDeploymentPose
 {
-    static constexpr int32 MaxWaypoints = 8; // Legacy editors other than ordinary Normal Move.
+    static constexpr int32 MaxWaypoints = 8; // Legacy editors other than ordinary ground paths.
     FString ModelId;
     FVector2D PositionInches = FVector2D::ZeroVector;
     double FacingDegrees = 0.0;
@@ -325,13 +325,17 @@ struct FLiveCoreAttachedDelivery
 // the full proposal without passing arbitrary JSON through the UI.
 struct FLiveCoreDeploymentRequest
 {
-    static constexpr int32 MaxMembers = 5; // Legacy editors other than ordinary Normal Move.
+    static constexpr int32 MaxMembers = 5; // Legacy editors other than ordinary ground paths.
     static constexpr int32 AttachedMembers = 11;
     TSharedPtr<const FLiveCoreAttachedDelivery> AttachedDelivery;
     bool IsAttachedDeployment() const;
+    bool IsOrdinaryPath() const
+    {
+        return Action == ELiveCoreGroundAction::NormalMove || Action == ELiveCoreGroundAction::Advance;
+    }
     int32 MemberLimit() const
     {
-        if (Action == ELiveCoreGroundAction::NormalMove) { return Members.Num(); }
+        if (IsOrdinaryPath()) { return Members.Num(); }
         return IsAttachedDeployment() ? AttachedMembers : MaxMembers;
     }
     FString SessionId;
@@ -497,7 +501,7 @@ struct FLiveCoreDeploymentRequest
     {
         // The witness array also contains the projected start and reviewed destination.
         return Index >= 0 && Index < MAX_int32 - 2 && SupportsWaypoints() &&
-            (Action == ELiveCoreGroundAction::NormalMove || Index < FLiveCoreDeploymentPose::MaxWaypoints);
+            (IsOrdinaryPath() || Index < FLiveCoreDeploymentPose::MaxWaypoints);
     }
     bool AcceptsWaypointCount(int32 Count) const
     {
