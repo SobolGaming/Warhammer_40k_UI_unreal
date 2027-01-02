@@ -2410,6 +2410,21 @@ static bool CheckGuardResults(FAutomationTestBase& Test, FSetupSnapshot Owner, c
     return true;
 }
 
+static TSharedPtr<FJsonObject> AddAward496(const TSharedPtr<FJsonObject>& Projection, int32 Round = 1)
+{
+    const auto Score = Projection->GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
+    TSharedPtr<FJsonObject> Award;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","hidden":false,
+        "phase":"command","source_kind":"primary","source_id":"primary:example","amount":3,
+        "scoring_timing":"command_phase","metadata":null})"), Award, Error)) { return {}; }
+    Award->SetNumberField(TEXT("battle_round"), Round);
+    Award->SetField(TEXT("player_id"), Score->TryGetField(TEXT("player_id")));
+    Score->SetNumberField(TEXT("victory_points"), 3);
+    Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
+    return Award;
+}
+
 static bool CheckDrawAmounts(FAutomationTestBase& Test, const FControl& Control, const FSetupSnapshot& Choosing,
     const FString& Label, const FString& FirstBattle, const FString& BattleHeader, FOpenHand496 Opens)
 {
@@ -2432,14 +2447,8 @@ static bool CheckDrawAmounts(FAutomationTestBase& Test, const FControl& Control,
     Grant->SetBoolField(TEXT("cap_exempt"), true);
 
     // The draw remains actionable with a non-fixture score.
-    const auto Score = Projection->GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
-    TSharedPtr<FJsonObject> Award;
-    if (!Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","hidden":false,"battle_round":1,
-        "phase":"command","source_kind":"primary","source_id":"primary:example","amount":3,
-        "scoring_timing":"command_phase","metadata":null})"), Award, DrawError)) { return false; }
-    Award->SetField(TEXT("player_id"), Score->TryGetField(TEXT("player_id")));
-    Score->SetNumberField(TEXT("victory_points"), 3);
-    Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
+    const auto Award = AddAward496(Projection);
+    if (!Award) { return false; }
     Award->RemoveField(TEXT("phase"));
     if (!Test.TestTrue(Label + TEXT(" / a VP transaction must include the phase"),
         Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
@@ -3196,7 +3205,7 @@ static bool SelectShooter496(FAutomationTestBase& Test, const FControl& Control,
         FString(Prompt->Detail) == Squad && State.HasAvailableOption(TEXT("normal")) && !State.HasAvailableOption(FinishShooting496));
 }
 
-static bool RoundTwoStop496(const FLiveCoreState& State, const FSetupSnapshot& View)
+static bool RoundTwoStop496(const FLiveCoreState& State, const FSetupSnapshot& View, int32 VictoryA = 0)
 {
     const bool bDraw = View.Next == EAfterPlacement496::RoundTwoDraw;
     FString Detail(TEXT("Round 2   /   Player A   /   Read only"));
@@ -3214,7 +3223,7 @@ static bool RoundTwoStop496(const FLiveCoreState& State, const FSetupSnapshot& V
         State.DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete && NoActions(State) &&
         !State.OpeningButtonOffer() && Prompt && FString(Prompt->Title) == (bDraw ? TEXT("Command") : TEXT("Movement")) &&
         FString(Prompt->Detail).Equals(Detail, ESearchCase::CaseSensitive) && State.MissionSummary == View.RevealedMissions() &&
-        State.PublicPoints && State.PublicPoints->Revision == View.Revision && !State.PublicPoints->VictoryA &&
+        State.PublicPoints && State.PublicPoints->Revision == View.Revision && State.PublicPoints->VictoryA == VictoryA &&
         !State.PublicPoints->VictoryB && State.TerrainAreas.Num() == 16 && State.Objectives.Num() == 6;
 }
 
@@ -3223,20 +3232,51 @@ static bool RoundTwoStop496(const FLiveCoreState& State, const FSetupSnapshot& V
 static bool CheckShootingCompletion496(FAutomationTestBase& Test, const FControl& Control,
     TArray<FOpenRequestAttempt>& Attempts, FSetupSnapshot Shot, FSubmit496 Submit)
 {
+    const auto EarlierMovement = Shot;
     Shot.Next = EAfterPlacement496::ShootingB;
     Shot.bB = true;
     Shot.Revision += 71;
     Shot.Pair = {{TEXT("beacon"), TEXT("Beacon"), true}, {TEXT("no-prisoners"), TEXT("No Prisoners")}};
     Shot.Carrier = BetaScouts;
     const auto Board = [&](const FSetupSnapshot& View)
-    { return DrawView(Test, Control, View.Follow, View.bB, EDrawOwner::B, true, &View); };
+    {
+        const auto Body = DrawView(Test, Control, View.Follow, View.bB, EDrawOwner::B, true, &View);
+        if (!RoundTwo496(View.Next)) { return Body; }
+        TSharedPtr<FJsonObject> Result;
+        Wire::FReadError Error;
+        return Wire::ParseObject(Body, Result, Error) && AddAward496(Result->GetObjectField(TEXT("projection")), 2) ?
+            DrawJson(Result) : FString();
+    };
     auto Session = MakeShared<FLiveCoreSession>(Launch);
     Access::HoldRequests(Session.Get(), Attempts);
     const auto& State = Session->GetState();
     Attempts.Reset();
+    const auto ShotHeader = Delivery(Control, Shot);
+    const auto ShotBody = Board(Shot);
     Session->OpenExistingSession(Endpoint, Control.Id, Shot.Viewer());
     if (!Test.TestTrue(TEXT("Shooting / B can reconnect directly to the issued list without an automatic answer"),
-        Access::Respond(Session.Get(), 200, Delivery(Control, Shot)) && Access::Respond(Session.Get(), 200, Board(Shot)) &&
+        Access::Respond(Session.Get(), 200, ShotHeader) && Access::Respond(Session.Get(), 200, ShotBody) &&
+        HasShooter496(State, Shot) && State.BeaconUnit496() == BetaScouts &&
+        !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+    // A's first header could describe either round. A missing projection
+    // cannot advance the verified Shooting checkpoint or trap Ready in Round 2.
+    auto Waiting = Shot;
+    Waiting.bB = false;
+    Waiting.Revision += 8;
+    if (!Session->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
+    Session->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Shooting / an older A Movement header without a board keeps the curtain closed"),
+        Access::Respond(Session.Get(), 200, Delivery(Control, EarlierMovement)) && NoActions(State) &&
+        Access::Respond(Session.Get(), 503, {}) && !State.Error.IsEmpty() && DisplayClearedForHandoff(State))) { return false; }
+    Session->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Shooting / Ready can retry A at the actual Shooting checkpoint"),
+        Access::Respond(Session.Get(), 200, Delivery(Control, Waiting)) && Access::Respond(Session.Get(), 200, Board(Waiting)) &&
+        State.Error.IsEmpty() && State.ViewerPlayerId == Waiting.Viewer() && State.ProjectionRevision == Waiting.Revision &&
+        State.Phase == TEXT("battle / shooting") && NoActions(State) && State.BeaconUnit496().IsEmpty() &&
+        Session->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+    Session->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Shooting / B recovers the original offer and private carrier without a write"),
+        Access::Respond(Session.Get(), 200, ShotHeader) && Access::Respond(Session.Get(), 200, ShotBody) &&
         HasShooter496(State, Shot) && State.BeaconUnit496() == BetaScouts &&
         !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
     const auto Button = State.OpeningButtonOffer();
@@ -3247,7 +3287,7 @@ static bool CheckShootingCompletion496(FAutomationTestBase& Test, const FControl
     const auto Body = Board(Next);
     const auto Preserved = [&]()
     {
-        return RoundTwoStop496(State, Next) && State.PublicPoints->CommandA == 3 && State.PublicPoints->CommandB == 3 &&
+        return RoundTwoStop496(State, Next, 3) && State.PublicPoints->CommandA == 3 && State.PublicPoints->CommandB == 3 &&
             State.Models.Num() == 10 && State.UnplacedModelCount == 4;
     };
     if (!Submit(Session.Get(), Shot, Next, FinishShooting496, Body, nullptr, {FString()}) ||
@@ -3262,11 +3302,19 @@ static bool CheckShootingCompletion496(FAutomationTestBase& Test, const FControl
     TSharedPtr<FJsonObject> Stale;
     Wire::FReadError Error;
     if (!Wire::ParseObject(Movement, Stale, Error)) { return false; }
-    Stale->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
-        GetObjectField(TEXT("payload"))->SetNumberField(TEXT("battle_round"), 1);
+    const auto Projection = Stale->GetObjectField(TEXT("projection"));
+    const auto Payload = Projection->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
+    Payload->SetNumberField(TEXT("battle_round"), 1);
     if (!Session->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
     Session->ContinuePlayerHandoff();
     if (!Test.TestTrue(TEXT("Round 2 / a different round on the Movement descriptor keeps the curtain closed"),
+        Access::Respond(Session.Get(), 200, Header) && Access::Respond(Session.Get(), 200, DrawJson(Stale)) &&
+        !State.Error.IsEmpty() && DisplayClearedForHandoff(State))) { return false; }
+    Payload->SetNumberField(TEXT("battle_round"), 2);
+    Projection->GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject()->
+        GetArrayField(TEXT("transactions"))[0]->AsObject()->SetNumberField(TEXT("battle_round"), 1);
+    Session->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Round 2 / the same public VP award cannot switch rounds between B and A"),
         Access::Respond(Session.Get(), 200, Header) && Access::Respond(Session.Get(), 200, DrawJson(Stale)) &&
         !State.Error.IsEmpty() && DisplayClearedForHandoff(State))) { return false; }
     Session->ContinuePlayerHandoff();
@@ -3509,6 +3557,23 @@ static bool CheckFollowingMovement496(FAutomationTestBase& Test, const FControl&
         return Access::Respond(Fresh.Get(), 200, DrawHeader) && NoActions(Current) &&
             Access::Respond(Fresh.Get(), 200, ProjectionBody);
     };
+    TSharedPtr<FJsonObject> CorruptPayment;
+    if (!Wire::ParseObject(Drawing, CorruptPayment, Error)) { return false; }
+    const auto PaidView = CorruptPayment->GetObjectField(TEXT("projection"));
+    const auto& Uses = PaidView->GetArrayField(TEXT("public_stratagem_use_records"));
+    const auto& Payments = PaidView->GetArrayField(TEXT("public_command_point_ledgers"))[1]->AsObject()->
+        GetArrayField(TEXT("transactions"));
+    if (!Check(TEXT("the fixture contains B's paid Round 1 use and matching debit"),
+        Uses.Num() == 1 && Uses[0]->AsObject()->GetNumberField(TEXT("battle_round")) == 1 &&
+        Payments.ContainsByPredicate([&](const auto& Transaction)
+        {
+            const auto Row = Transaction->AsObject();
+            return Row->GetStringField(TEXT("transaction_id")) == Uses[0]->AsObject()->GetStringField(TEXT("command_point_transaction_id")) &&
+                Row->GetNumberField(TEXT("battle_round")) == 1 && Row->GetNumberField(TEXT("amount")) < 0;
+        }))) { return false; }
+    Uses[0]->AsObject()->SetNumberField(TEXT("battle_round"), 2);
+    if (!Check(TEXT("a first attach cannot pair a Round 2 use with the original Round 1 debit"),
+        Attach(DrawJson(CorruptPayment)) && !Current.Error.IsEmpty() && !Current.bHasSession && NoActions(Current))) { return false; }
     return Check(TEXT("direct Round 2 attach rejects a changed checkpoint and restores only A's authorized history"),
         Attach(Drawing.Replace(*Draw.Digest(), *Type.Digest())) && !Current.Error.IsEmpty() && !Current.bHasSession &&
         NoActions(Current) && Attach(Drawing) && RoundTwoStop496(Current, Draw) &&
@@ -4564,14 +4629,9 @@ static bool CheckPublicOfferHandoff(FAutomationTestBase& Test, const FControl& C
     Movement.Revision += 2;
     Wire::FReadError Error;
     Wire::FCommandEnvelope Answer;
-    TSharedPtr<FJsonObject> Result, Award;
+    TSharedPtr<FJsonObject> Result;
     if (!Wire::ParseObject(CardsView(Movement), Result, Error) ||
-        !Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","player_id":"player-a","hidden":false,
-            "battle_round":1,"phase":"command","source_kind":"primary","source_id":"primary:example",
-            "amount":3,"scoring_timing":"command_phase","metadata":null})"), Award, Error)) { return false; }
-    const auto Score = Result->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
-    Score->SetNumberField(TEXT("victory_points"), 3);
-    Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
+        !AddAward496(Result->GetObjectField(TEXT("projection")))) { return false; }
     Client->SubmitOption(TEXT("decline_tactical_secondary_replacement"), State.OpeningButtonOffer());
     return Test.TestTrue(TEXT("Public offer / free decline preserves CP alongside a separate VP award"),
         Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Answer, Error, Wire::EWireProfile::Contract49) &&

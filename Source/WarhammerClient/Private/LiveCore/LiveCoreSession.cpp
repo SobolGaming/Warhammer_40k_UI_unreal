@@ -261,6 +261,9 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     FString InspectionSummary;
     // Headers do not carry the round. Only a paired view can populate it.
     int64 BattleRound = 0;
+    // An interrupted, unpaired header can protect a checkpoint without
+    // proving that the game has advanced to another round.
+    bool bUnpairedOpening = false;
     // Only compare these aliases within the authenticated viewer's namespace.
     // The original action/result survive a rejected path. Its proposal does not.
     FString PathSource, PathResult, RejectedPath;
@@ -19742,9 +19745,8 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
     const auto& Points = State.PublicPoints;
     // Each entry belongs to its own original round. Preserve old debits
     // and awards, and reject any transaction dated after this projection.
-    const auto InHistory = [&](const FObject& Row)
+    const auto InHistory = [&](const FObject& Row, int64& Round)
     {
-        int64 Round = 0;
         return Revision(Row, TEXT("battle_round"), Round) && Round > 0 && Round <= Setup.BattleRound;
     };
     const TArray<TSharedPtr<FJsonValue>> *Ledgers = nullptr, *Uses = nullptr;
@@ -19767,9 +19769,9 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
         {
             const auto Row = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
             FString Id;
-            int64 Amount;
+            int64 Amount, Round;
             bool bHidden;
-            if (!IsString(Row, TEXT("player_id"), *Player) || !InHistory(Row) ||
+            if (!IsString(Row, TEXT("player_id"), *Player) || !InHistory(Row, Round) ||
                 !String(Row, TEXT("transaction_id"), Id) || !SafeId(Id) || Setup.Transactions.Contains(Id) ||
                 !Boolean(Row, TEXT("hidden"), bHidden) || !Revision(Row, TEXT("amount"), Amount) ||
                 Amount > Remaining) { return false; }
@@ -19788,12 +19790,18 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             if (Award.IsEmpty()) { return false; }
             Setup.ViewerAwards.Add(Id, Award);
             // Use only shared fields when the other viewer sees a redacted award.
-            Setup.Transactions.Add(Id, Player + TEXT(":vp:") + Phase + TEXT(":") + LexToString(Amount));
+            Setup.Transactions.Add(Id, Player + TEXT(":vp:") + LexToString(Round) + TEXT(":") +
+                Phase + TEXT(":") + LexToString(Amount));
             Remaining -= Amount;
         }
         if (Remaining != 0) { return false; }
     }
-    FLiveCoreSetup496::FCardMap Sources;
+    struct FSpendSource
+    {
+        FString Id;
+        int64 Round;
+    };
+    TMap<FString, FSpendSource, FDefaultSetAllocator, FLiveCoreSetup496::TExactKey<FSpendSource>> Sources;
     FLiveCoreSetup496::FSpendMap Spends;
     for (const auto& Item : *Ledgers)
     {
@@ -19808,8 +19816,9 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             FString Id, Kind, Source;
             bool bExempt;
             int32 Amount;
+            int64 Round;
             if (!IsString(Row, TEXT("player_id"), *Player) || Row->Values.Num() != 7 ||
-                !InHistory(Row) || !String(Row, TEXT("transaction_id"), Id) ||
+                !InHistory(Row, Round) || !String(Row, TEXT("transaction_id"), Id) ||
                 !SafeId(Id) || Setup.Transactions.Contains(Id) || !String(Row, TEXT("source_id"), Source) ||
                 !String(Row, TEXT("source_kind"), Kind) || !Boolean(Row, TEXT("cap_exempt"), bExempt) ||
                 !CommandAmount496(Row, Amount)) { return false; }
@@ -19822,7 +19831,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             {
                 if (Amount >= 0 || bExempt || !KnownPlayer(Player)) { return false; }
                 Spends.Add(Id, FLiveCoreSetup496::FSpend{-Amount, Exact(Player, TEXT("player-b"))});
-                Sources.Add(Id, Source);
+                Sources.Add(Id, FSpendSource{MoveTemp(Source), Round});
             }
             else if (Amount < 0 || (Exact(Kind, TEXT("command_phase_start")) ? !bExempt :
                 !Exact(Kind, TEXT("stratagem_refund")) && !Exact(Kind, TEXT("other")))) { return false; }
@@ -19834,7 +19843,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
         const auto Use = Item->Type == EJson::Object ? Item->AsObject() : nullptr;
         const auto Binding = Object(Use, TEXT("target_binding"));
         FString Request, Window, Result, Option, Card, Id, Debit, Player;
-        int64 Cost = 0;
+        int64 Cost = 0, Round = 0;
         bool bResolved;
         TArray<FString> Modifiers, SourcesOfModifiers;
         if (!IsString(Use, TEXT("stratagem_id"), TEXT("new-orders")) ||
@@ -19842,7 +19851,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             !IsString(Use, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:new-orders")) ||
             !String(Use, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
             !IsString(Use, TEXT("active_player_id"), *Player) ||
-            !IsString(Use, TEXT("phase"), TEXT("command")) || !InHistory(Use) ||
+            !IsString(Use, TEXT("phase"), TEXT("command")) || !InHistory(Use, Round) ||
             !String(Use, TEXT("use_id"), Id) || !SafeId(Id) ||
             !String(Use, TEXT("request_id"), Request) || !ScoringAlias(Request, TEXT("view-request-")) ||
             Setup.OrdersByRequest.Contains(Request) || !String(Use, TEXT("timing_window_id"), Window) ||
@@ -19863,10 +19872,11 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
         const bool bFollowing = Exact(Player, TEXT("player-b"));
         if (Cost > 0)
         {
-            if (!String(Use, TEXT("command_point_transaction_id"), Debit) || !Exact(Sources.FindRef(Debit), Id))
-            { return false; }
+            if (!String(Use, TEXT("command_point_transaction_id"), Debit)) { return false; }
+            const auto* Source = Sources.Find(Debit);
             const auto* Spend = Spends.Find(Debit);
-            if (!Spend || Spend->bFollowing != bFollowing || Spend->Cost != Cost) { return false; }
+            if (!Source || !Exact(Source->Id, Id) || Source->Round != Round ||
+                !Spend || Spend->bFollowing != bFollowing || Spend->Cost != Cost) { return false; }
             Spends.Remove(Debit);
         }
         else if (!Null(Use, TEXT("command_point_transaction_id"))) { return false; }
@@ -19892,7 +19902,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
     { return false; }
     for (const auto& Spend : Spends)
     {
-        const auto& Source = Sources.FindChecked(Spend.Key);
+        const auto& Source = Sources.FindChecked(Spend.Key).Id;
         const FString Prefix = MissionSource + TEXT(":secondary:tactical-procedure:replacement:");
         if (!Source.StartsWith(Prefix, ESearchCase::CaseSensitive) ||
             !Source.EndsWith(TEXT(":cp-spend"), ESearchCase::CaseSensitive) ||
@@ -23704,15 +23714,18 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
-    if (Next.AfterDeployment == EAfterDeployment496::RoundOpening && OpeningHeader(Earlier) &&
+    if ((Earlier.bUnpairedOpening ||
+            (Next.AfterDeployment == EAfterDeployment496::RoundOpening && OpeningHeader(Earlier))) &&
         Exact(Next.Viewer, Earlier.Viewer) && Next.Revision == Earlier.Revision)
     {
-        // No previous round is known on a fresh attach. Only resolve the
-        // ambiguity for the matching public request. The usual comparison
-        // below also requires cursor, hash, game and viewer identity.
-        if (!Exact(Next.DrawDecision, Earlier.DrawDecision) || !Exact(Next.MovementActor, Earlier.MovementActor) ||
+        // On fresh attach or a retry resolve the ambiguity only for
+        // the matching public request. The usual comparison below
+        // also requires cursor, hash, game and viewer identity.
+        if (Next.AfterDeployment != EAfterDeployment496::RoundOpening ||
+            !Exact(Next.DrawDecision, Earlier.DrawDecision) || !Exact(Next.MovementActor, Earlier.MovementActor) ||
             !Exact(Next.Request, Earlier.Request)) { return false; }
         auto Bound = Earlier;
+        Bound.bUnpairedOpening = false;
         Bound.AfterDeployment = EAfterDeployment496::RoundOpening;
         return Follows(Next, Bound, ObservedMovement);
     }
@@ -26586,6 +26599,27 @@ void FLiveCoreSession::RememberInterruptedSetup()
         if (!Earlier->Request.IsEmpty())
         { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request,
                 Exact(Earlier->DrawDecision, LiveCoreProtocol::Opening495::NewOrders) ? ERetiredRequest::NewOrders : ERetiredRequest::Other); }
+    }
+    // The other player may have seen Shooting while this viewer's GET
+    // returned an old Movement header. If pairing failed, retain the
+    // header's revision and aliases, but never promote its tentative
+    // next round to a verified lower bound. An exact retry must still
+    // pair with the same opening request. A newer read can recover.
+    if (PendingSetup->AfterDeployment == EAfterDeployment496::RoundOpening)
+    {
+        auto Floor = EAfterDeployment496::None;
+        for (const auto& Known : SetupViews)
+        { if (Known.Value->AfterDeployment > Floor) { Floor = Known.Value->AfterDeployment; } }
+        for (const auto& Known : InterruptedSetup)
+        { if (Known.Value->AfterDeployment > Floor) { Floor = Known.Value->AfterDeployment; } }
+        if (Floor != EAfterDeployment496::None && Floor < EAfterDeployment496::RoundOpening)
+        {
+            auto Unpaired = MakeShared<FLiveCoreSetup496>(*PendingSetup);
+            Unpaired->AfterDeployment = Floor;
+            Unpaired->bUnpairedOpening = true;
+            InterruptedSetup.Add(ExpectedViewerPlayerId, MoveTemp(Unpaired));
+            return;
+        }
     }
     InterruptedSetup.Add(ExpectedViewerPlayerId, PendingSetup);
 }
