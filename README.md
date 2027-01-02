@@ -2,9 +2,11 @@
 
 Develop on [the newest Core contract](docs/plans/unreal-migration-plan.md#frontier-first). Select `-CoreVersion 49.6.0` explicitly on Windows or `--core-version 49.6.0` in Python. Older profiles serve compatibility and diagnosis. The current launcher default is temporary.
 
-Use [49.6.0 for setup, Movement selection and Remain Stationary](docs/plans/unreal-migration-plan.md#p2-move--movement-choices-and-remain-stationary) or 49.5.0 for longer gameplay. Omit the version for the 49.4.0 default and delayed setup observer. See [active Core profiles](docs/development/core-startup.md). Keep sessions on their original Core. Instructions for 49.3.0 or older require the historical client and launchers.
+Use [49.6.0 for setup, Remain Stationary and Normal Move](docs/plans/unreal-migration-plan.md#p2-path--normal-move-on-core-496) or 49.5.0 for longer gameplay. Omit the version for the 49.4.0 default and delayed setup observer. See [active Core profiles](docs/development/core-startup.md). Keep sessions on their original Core. Instructions for 49.3.0 or older require the historical client and launchers.
 
-In Movement, **Show on board** highlights a deployed unit and **Inspect reserve** shows an unplaced unit. Neither spends an action. Select **Submit now** on the unit to get its actions from Core. On 49.6.0 only **Remain Stationary** can be submitted here. Path and arrival actions are preview only.
+In Movement, **Show on board** highlights a deployed unit and **Inspect reserve** shows an unplaced unit. Neither spends an action. Select **Submit now** on the unit to get its actions from Core. On 49.6.0 choose **Remain Stationary** or ordinary **Normal Move** when offered. Other movement modes and reserve arrival are preview only.
+
+For Normal Move, set a destination in inches and facing for each model. Use **Pick end** or enter coordinates. Add optional waypoints in travel order for circular bases. Review the paths, edit as needed, then confirm once. Core checks the move. If it records a violation and issues a new request, check the message and review fresh paths. If the outcome is unknown, reconcile before trying another move. Handing off clears the draft.
 
 On 49.6.0 the acting player can choose a Tactical mission to replace or decline when offered. New Orders shows the base CP cost. Check the returned balance and card history for the outcome. Core can advance directly to Movement. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.
 

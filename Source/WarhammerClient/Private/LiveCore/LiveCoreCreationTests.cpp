@@ -746,7 +746,8 @@ static void Declaration(const FControl& Control, const TCHAR* Request, ESetupVie
 enum class EFirstUnit496 { Selection, Placement, Placed, AlphaScouts, AlphaDeep, AlphaVehicle };
 enum class EAfterPlacement496
 {
-    RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders, TacticalMovement, FixedAction, FixedRemaining, FixedLast, FixedShooting
+    RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders, TacticalMovement,
+    FixedAction, FixedRemaining, FixedLast, FixedShooting, FixedPath, FixedRetry
 };
 
 static bool AlphaPlacement496(EFirstUnit496 Unit)
@@ -770,7 +771,8 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
         Step == ESetupView::PlaceADeep || LastPlacement(Step);
     const bool bPlaced = bPlaced496 || AfterB(Step);
     const bool bRemaining = Step == ESetupView::AfterAScouts || Step == ESetupView::AfterADeep;
-    const bool bAction = Step == ESetupView::ScoutAction || Next == EAfterPlacement496::FixedAction;
+    const bool bAction = Step == ESetupView::ScoutAction || Next == EAfterPlacement496::FixedAction ||
+        Next == EAfterPlacement496::FixedPath || Next == EAfterPlacement496::FixedRetry;
     const bool bSecond = Step == ESetupView::RemainingUnits || Next == EAfterPlacement496::FixedRemaining;
     const bool bBattle496 = Next >= EAfterPlacement496::Battle;
     const bool bBattle = Step == ESetupView::Battle || bAction || bSecond || bBattle496;
@@ -882,7 +884,7 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
         {
             Ids.Add(TEXT(R"("advance")"));
             Ids.Add(TEXT(R"("normal_move")"));
-            if (bBattle496) { Ids.Add(TEXT(R"("fall_back")")); }
+            if (bBattle496) { Ids.Add(TEXT(R"("fall_back:ordered_retreat")")); }
             Ids.Add(TEXT(R"("remain_stationary")"));
             Options.Add(TEXT(R"({"option_id":"advance","label":"Advance","payload":{"movement_phase_action":"advance",
                 "unit_instance_id":"army-alpha:scout-redeploy-unit","movement_mode":"advance"}})"));
@@ -890,8 +892,9 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
                 "unit_instance_id":"army-alpha:scout-redeploy-unit","movement_mode":"normal"}})"));
             if (bBattle496)
             {
-                Options.Add(TEXT(R"({"option_id":"fall_back","label":"Fall Back","payload":{"movement_phase_action":"fall_back",
-                    "unit_instance_id":"army-alpha:scout-redeploy-unit","movement_mode":"fall_back"}})"));
+                Options.Add(TEXT(R"({"option_id":"fall_back:ordered_retreat","label":"Fall Back - Ordered Retreat","payload":{
+                    "movement_phase_action":"fall_back","unit_instance_id":"army-alpha:scout-redeploy-unit",
+                    "movement_mode":"fall_back","fall_back_mode":"ordered_retreat"}})"));
             }
             Options.Add(TEXT(R"({"option_id":"remain_stationary","label":"Remain Stationary","payload":{
                 "movement_phase_action":"remain_stationary","unit_instance_id":"army-alpha:scout-redeploy-unit",
@@ -1419,7 +1422,11 @@ struct FSetupSnapshot
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("03"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("03"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("04"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("04")
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("04"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("05"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("05"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("06"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("06")
             };
             return *Requests[2 * (int32(Next) - int32(EAfterPlacement496::FixedAction)) + int32(bB)];
         }
@@ -1602,6 +1609,7 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
         Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
         if (View.Battle()) { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
         Status->SetStringField(TEXT("decision_type"), View.Next == EAfterPlacement496::FixedShooting ? TEXT("select_shooting_unit") :
+            View.Next == EAfterPlacement496::FixedPath ? TEXT("submit_movement_proposal") :
             View.Next == EAfterPlacement496::FixedAction ? TEXT("select_movement_action") :
             View.TacticalMovement() ? TEXT("select_movement_unit") :
             View.DeclinedOrders() ? TEXT("replace_tactical_secondary_mission") :
@@ -2403,6 +2411,10 @@ static bool HasMovementUnits496(const FLiveCoreState& State)
         { return !Row.OfferedUnit || Row.OfferedUnit->ModelIds.IsEmpty() || !Row.bAvailable; });
 }
 
+// Defined alongside the shared path fixtures below.
+static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Action, const FString& ViewAction);
+
 // Extend the existing Fixed game. Keep the original setup, identity and handoff history.
 static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
     TArray<FOpenRequestAttempt>& Attempts, const FSetupSnapshot& Start)
@@ -2463,12 +2475,13 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     if (!Submit(Start, Action, MoveScouts, ViewAction, true)) { return false; }
     const auto Prompt = State.SetupPrompt(true, false);
     const auto Stale = State.OpeningButtonOffer();
-    if (!Test.TestTrue(TEXT("Movement / the reordered action offer retains unsupported path rows for display only"),
+    if (!Test.TestTrue(TEXT("Movement / the reordered offer enables Normal Move and Remain Stationary"),
         Prompt && FString(Prompt->Title) == TEXT("Movement") && Stale && Stale == State.FixedMovementOffer &&
         State.RequestType == TEXT("select_movement_action") && State.Options.Num() == 4 &&
-        State.FiniteOptionLabel(0) == FString(TEXT("Normal Move   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("normal_move")) &&
+        State.FiniteOptionLabel(0) == FString(TEXT("Normal Move   /   ")) + MoveScouts && State.HasAvailableOption(TEXT("normal_move")) &&
         State.FiniteOptionLabel(1) == FString(TEXT("Advance   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("advance")) &&
-        State.FiniteOptionLabel(2) == FString(TEXT("Fall Back   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("fall_back")) &&
+        State.FiniteOptionLabel(2) == FString(TEXT("Fall Back - Ordered Retreat   /   ")) + MoveScouts &&
+        !State.HasAvailableOption(TEXT("fall_back:ordered_retreat")) &&
         State.Options.Last().Id == HoldScouts && State.HasAvailableOption(HoldScouts) &&
         State.FiniteOptionLabel(3) == FString(TEXT("Remain Stationary   /   ")) + MoveScouts &&
         InspectReserveUnit(State, Reserves.Last()) == INDEX_NONE)) { return false; }
@@ -2479,13 +2492,14 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         State.Error.IsEmpty() && State.FixedMovementOffer && Stale != State.OpeningButtonOffer())) { return false; }
     Attempts.Reset();
     Client.SubmitOption(HoldScouts, Stale);
-    Client.SubmitOption(TEXT("normal_move"), State.OpeningButtonOffer());
+    Client.SubmitOption(TEXT("normal_move"), Stale);
     Client.SubmitOption(TEXT("advance"), State.OpeningButtonOffer());
-    Client.SubmitOption(TEXT("fall_back"), State.OpeningButtonOffer());
+    Client.SubmitOption(TEXT("fall_back:ordered_retreat"), State.OpeningButtonOffer());
     if (!Test.TestTrue(TEXT("Movement / no write from stale clicks or disabled actions"),
         Attempts.IsEmpty() && State.HasAvailableOption(HoldScouts) && Access::PendingBody(Client).IsEmpty())) { return false; }
 
-    if (!Submit(Action, Remaining, HoldScouts, Setup(Control, Remaining), false)) { return false; }
+    if (!CheckNormalPath496(Test, Control, Action, ViewAction) ||
+        !Submit(Action, Remaining, HoldScouts, Setup(Control, Remaining), false)) { return false; }
     const auto Later = ReserveUnitRows(State);
     if (!Test.TestTrue(TEXT("Movement / the smaller reordered offer replaces the earlier list and reserve bindings"),
         HasMovementUnits496(State) && State.Options.Num() == 2 && Later.Num() == 2 &&
@@ -13654,13 +13668,15 @@ static FString PathStatus(const FControl& Control, int32 Revision, bool bViewerB
         bViewerB ? RedeployRequest : APlace, bViewerB ? RedeployBRequest : LastPlace);
 }
 
-static FString MovedView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bViewerB,
-    EHold Step, double Facing, const FString& Drift = {})
+static FString WithMovedScouts(const FString& Original, double Facing, const FString& Drift = {})
 {
     TSharedPtr<FJsonObject> Root;
     Wire::FReadError Error;
-    if (!Wire::ParseObject(PairView(Test, Control, Revision, Step, bViewerB), Root, Error)) { return {}; }
+    if (!Wire::ParseObject(Original, Root, Error)) { return {}; }
     const auto Board = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"));
+    // The frontier board's geometry hash covers model poses too.
+    if (Board->HasField(TEXT("authoritative_geometry_hash")))
+    { Board->SetStringField(TEXT("authoritative_geometry_hash"), FString::ChrN(64, TEXT('b'))); }
     const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
     for (const auto& Pair : Models->Values)
     {
@@ -13673,6 +13689,12 @@ static FString MovedView(FAutomationTestBase& Test, const FControl& Control, int
         if (bMoving) { Pose->SetNumberField(TEXT("facing_degrees"), Facing); }
     }
     return DrawJson(Root);
+}
+
+static FString MovedView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bViewerB,
+    EHold Step, double Facing, const FString& Drift = {})
+{
+    return WithMovedScouts(PairView(Test, Control, Revision, Step, bViewerB), Facing, Drift);
 }
 
 static bool NormalPair(const FLiveCoreState& State, bool bViewerB)
@@ -13734,6 +13756,153 @@ static bool ReviewedPath(const Wire::FCommandEnvelope& Posted, const FLiveCoreDe
             (bVia && !Matches(1, bMoverB ? 13 : 12, bMoverB ? 1 : 50, bMoverB ? 180 : 15)) ||
             !Matches(Poses.Num() - 1, bMoverB ? 1.5 : 6, Member.StartInches.Y, EndFacing)) { return false; }
     }
+    return true;
+}
+}
+
+namespace Profile496Tests
+{
+static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Action, const FString& ViewAction)
+{
+    using namespace Warhammer::LiveCore;
+    TArray<FOpenRequestAttempt> Reads;
+    auto Client = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Client.Get(), Reads);
+    const auto& State = Client->GetState();
+    const auto Check = [&](const TCHAR* Step, bool bOk)
+    {
+        return Test.TestTrue(FString(TEXT("Normal Move 49.6 / ")) + Step, bOk);
+    };
+    Client->OpenExistingSession(Endpoint, Control.Id, Action.Viewer());
+    if (!Check(TEXT("reopen the issued unit action"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Action)) && Access::Respond(Client.Get(), 200, ViewAction) &&
+        State.Error.IsEmpty() && State.HasAvailableOption(NormalId) && State.OpeningButtonOffer())) { return false; }
+
+    auto Path = Action;
+    Path.Next = EAfterPlacement496::FixedPath;
+    Path.Revision += 5;
+    const auto PathView496 = [&](FSetupSnapshot View)
+    {
+        auto Source = Action;
+        Source.bB = View.bB;
+        return WithNormalPath(Control, Setup(Control, View), Action.Viewer(), MoveScouts, View.Alias(),
+            Source.Alias(), View.Next == EAfterPlacement496::FixedRetry).Replace(ActionResult, Source.ResultAlias());
+    };
+    const auto PathBody = PathView496(Path);
+    const auto Button = State.OpeningButtonOffer();
+    Reads.Reset();
+    Client->SubmitOption(NormalId, Button);
+    Client->SubmitOption(HoldScouts, Button);
+    Wire::FReadError Error;
+    Wire::FCommandEnvelope Move, Attempt, Corrected;
+    const auto Sent = Access::PendingBody(Client.Get());
+    if (!Check(TEXT("one exact finite choice opens a typed request"),
+        Reads.Num() == 1 && Reads[0].bMutation && NoActions(State) &&
+        Wire::ReadCommandEnvelope(Sent, Move, Error, Wire::EWireProfile::Contract49) &&
+        Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Move.CommandId, Action.Revision,
+            Action.Alias(), NormalId), ESearchCase::CaseSensitive) &&
+        Access::Respond(Client.Get(), 200, Delivery(Control, Path, EReply::Accepted, Move.CommandId, Action.Cursor())) &&
+        State.bLastCommandAccepted && NoActions(State) && Access::Respond(Client.Get(), 200, PathBody) &&
+        State.Error.IsEmpty() && State.RequestId == Path.Alias() && State.RequestType == PathType &&
+        State.Deployment && State.Deployment->IsNormalMove() && State.Deployment->Members.Num() == 5 &&
+        State.Options.IsEmpty() && !State.FixedMovementOffer && State.AcceptedActionCount == 1)) { return false; }
+
+    const auto Old = *State.Deployment;
+    FDeploymentDraft Draft;
+    if (!Check(TEXT("A can review an advisory detour and hide it before handoff"),
+        Draft.Review(Old, PathRows(Old, true)) && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State)))
+    { return false; }
+    const auto OldPoses = Draft.Poses;
+    Draft.OnSessionChanged(State);
+    auto Waiting = Path;
+    Waiting.bB = true;
+    Waiting.Revision += 17;
+    Client->ContinuePlayerHandoff();
+    if (!Check(TEXT("B sees the public board without path controls or A's draft"),
+        Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() && Access::Respond(Client.Get(), 200, Delivery(Control, Waiting)) &&
+        Access::Respond(Client.Get(), 200, PathView496(Waiting)) && State.Error.IsEmpty() && NoActions(State) &&
+        State.ViewerPlayerId == Waiting.Viewer() && State.Models.Num() == 10 && !Client->SubmitDeployment(Old, OldPoses) &&
+        Client->BeginPlayerHandoff())) { return false; }
+    Client->ContinuePlayerHandoff();
+    if (!Check(TEXT("the same revision requires a new review on return to A"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Path)) && Access::Respond(Client.Get(), 200, PathBody) &&
+        State.Error.IsEmpty() && State.Deployment && !Client->SubmitDeployment(Old, OldPoses) &&
+        State.AcceptedActionCount == 0)) { return false; }
+    const auto Offer = *State.Deployment;
+    auto Changed = Offer;
+    Changed.Members.Last().StartInches.Y += 1;
+    Reads.Reset();
+    Client->SubmitOption(NormalId, Button);
+    if (!Check(TEXT("a stale button or changed model start cannot send"),
+        Draft.Review(Offer, PathRows(Offer, true)) && !Client->SubmitDeployment(Changed, Draft.Poses) && Reads.IsEmpty()))
+    { return false; }
+    if (!Check(TEXT("post the bound starts, intermediate pose and endpoints once"),
+        Client->SubmitDeployment(Offer, Draft.Poses) && !Client->SubmitDeployment(Offer, Draft.Poses) &&
+        Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && Access::UsesPlayerACredential(Client.Get()) &&
+        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Attempt, Error, Wire::EWireProfile::Contract49) &&
+        ReviewedPath(Attempt, Offer, true) && NoActions(State))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+
+    // Keep the 49.6 checkpoint, actor and cursor. Only the public invalid-path lifecycle is shared.
+    auto Retry = Path;
+    Retry.Next = EAfterPlacement496::FixedRetry;
+    Retry.Revision += 9;
+    TSharedPtr<FJsonObject> Invalid, Rejection;
+    if (!Check(TEXT("construct the committed 422 with an issued replacement request"),
+        Wire::ParseObject(NormalPathStatus(Control, Retry.Revision, false, true, {}, Action.Viewer(), MoveScouts,
+            Path.Alias(), Retry.Alias()), Invalid, Error) &&
+        Wire::ParseObject(Delivery(Control, Retry, EReply::Recorded, Attempt.CommandId, Path.Cursor()), Rejection, Error)))
+    { return false; }
+    Rejection->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision"));
+    const auto Session = Rejection->GetObjectField(TEXT("session"));
+    Session->SetObjectField(TEXT("lifecycle_status"), Invalid->GetObjectField(TEXT("lifecycle_status")));
+    const auto Receipt = DrawJson(Rejection);
+    const auto Original = Access::PendingBody(Client.Get());
+    if (!Check(TEXT("a reused retry ID leaves the exact original path locked for reconciliation"),
+        Access::Respond(Client.Get(), 422, Receipt.Replace(Retry.Alias(), Path.Alias())) &&
+        State.bUnknown && State.bCanReconcile && NoActions(State) && !Client->CanBeginPlayerHandoff() &&
+        Reconcile(Client.Get(), Reads, false, DrawJson(Session), true) &&
+        Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+    Reads.Reset();
+    if (!Check(TEXT("the recorded refusal triggers one read and no automatic correction"),
+        Access::Respond(Client.Get(), 422, Receipt) && !State.bUnknown && State.bLastCommandCommitted &&
+        !State.bLastCommandAccepted && State.AcceptedActionCount == 0 && State.SessionRevision == Retry.Revision &&
+        Reads.Num() == 1 && !Reads[0].bMutation && Reads[0].Path.EndsWith(TEXT("/projection")) &&
+        Access::PendingBody(Client.Get()).IsEmpty() && NoActions(State))) { return false; }
+    if (!Check(TEXT("the server violation and unchanged starts accompany the fresh proposal"),
+        Access::Respond(Client.Get(), 200, PathView496(Retry)) && State.Deployment && State.RequestId == Retry.Alias() &&
+        State.Deployment->Members == Offer.Members && State.Error.Contains(TEXT("422")) &&
+        State.Error.Contains(TEXT("movement_distance_exceeded")) && !Client->SubmitDeployment(Offer, Draft.Poses)))
+    { return false; }
+    Draft.OnSessionChanged(State);
+    const auto Fresh = *State.Deployment;
+    Reads.Reset();
+    if (!Check(TEXT("a fresh direct review sends a new command on the replacement ID"),
+        Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() && Draft.Review(Fresh, PathRows(Fresh, false)) &&
+        Client->SubmitDeployment(Fresh, Draft.Poses) && Reads.Num() == 1 && Reads[0].bMutation &&
+        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Corrected, Error, Wire::EWireProfile::Contract49) &&
+        Corrected.CommandId != Attempt.CommandId && ReviewedPath(Corrected, Fresh, false))) { return false; }
+
+    auto After = Retry;
+    After.Next = EAfterPlacement496::FixedRemaining;
+    After.Revision += 7;
+    const auto Accepted = Delivery(Control, After, EReply::Accepted, Corrected.CommandId, Retry.Cursor())
+        .Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision"));
+    if (!Check(TEXT("the new unit offer waits for the authoritative moved board"),
+        Access::Respond(Client.Get(), 200, Accepted) && State.bLastCommandAccepted && NoActions(State) &&
+        Access::Respond(Client.Get(), 200, WithMovedScouts(Setup(Control, After), 25)) &&
+        State.Error.IsEmpty() && HasMovementUnits496(State) && State.RequestId == After.Alias() &&
+        State.AcceptedActionCount == 1 && State.Models.Num() == 10 && State.UnplacedModelCount == 4 &&
+        State.PublicPoints && State.MissionSummary == Action.RevealedMissions())) { return false; }
+    for (const auto& End : Draft.Poses)
+    {
+        const auto* Model = State.Models.FindByPredicate([&](const auto& Row) { return Row.Id == End.ModelId; });
+        if (!Check(TEXT("display each model's authoritative position and facing"),
+            Model && Model->PositionInches == FVector(End.PositionInches, 0) && Model->FacingDegrees == End.FacingDegrees))
+        { return false; }
+    }
+    Client->Shutdown();
     return true;
 }
 }
