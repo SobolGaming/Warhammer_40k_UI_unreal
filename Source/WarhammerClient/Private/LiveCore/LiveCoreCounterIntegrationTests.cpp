@@ -8,7 +8,7 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 
-// Count requests at dispatch. A schema failure creates no event for the external verifier.
+// Count requests at dispatch, including attempts that would not produce an event.
 struct FLiveCoreCounterTestAccess
 {
     int32 Commands = 0;
@@ -31,7 +31,7 @@ struct FLiveCoreCounterTestAccess
         };
     }
 
-    static bool Retained(const FLiveCoreSession& Client, const FLiveCoreCounterOffer& Offer, bool bUse = false)
+    static bool Retained(const FLiveCoreSession& Client, const FLiveCoreCounterOffer& Offer, bool bUse)
     {
         const auto& Command = Client.PendingCommand;
         return Command.IsSet() && Command->bStratagemDecline == !bUse && Command->bCounterUse == bUse &&
@@ -43,12 +43,12 @@ struct FLiveCoreCounterTestAccess
 namespace LiveCoreCounterIntegration
 {
 using Presentation = ELiveCoreDecisionPresentation;
-enum class EScenario { Diagnostic, Decline494, Use494 };
+enum class EScenario { Decline494, Use494 };
 
 class FCounterSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FCounterSessionCheck(FAutomationTestBase* InTest, FString InId, EScenario InScenario = EScenario::Diagnostic)
+    FCounterSessionCheck(FAutomationTestBase* InTest, FString InId, EScenario InScenario)
         : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), Scenario(InScenario) {}
 
     virtual bool Update() override
@@ -72,7 +72,6 @@ public:
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
         const bool bWaiting = Step == EStep::WaitB;
-        const bool bCore494 = Scenario != EScenario::Diagnostic;
         const bool bUse = Scenario == EScenario::Use494;
         const bool bAfterUse = bUse && Step == EStep::Response;
         if (Requests.bUnexpected || Requests.Commands != (Step == EStep::Response ? 1 : 0) ||
@@ -81,33 +80,14 @@ public:
             State.SessionRevision != State.ProjectionRevision || State.Models.Num() != 2 || State.UnplacedModelCount != 0 ||
             State.Overwatch || State.Deployment.IsSet() || (!bAfterUse && State.Melee) || State.Shooting)
         { return Finish(TEXT("Unexpected request, viewer or board.")); }
-        if (bCore494)
-        {
-            if (!State.PublicPoints || State.PublicPoints->CommandA != (bAfterUse ? 0 : 2) ||
-                State.PublicPoints->CommandB != 2 || !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive))
-            { return Finish(TEXT("Unexpected CP balance or phase for this Fight response.")); }
-            if (Step == EStep::Response) { return CheckResponse(State); }
-        }
+        if (!State.PublicPoints || State.PublicPoints->CommandA != (bAfterUse ? 0 : 2) ||
+            State.PublicPoints->CommandB != 2 || !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive))
+        { return Finish(TEXT("Unexpected CP balance or phase for this Fight response.")); }
+        if (Step == EStep::Response) { return CheckResponse(State); }
         if (!State.Options.IsEmpty() || State.AcceptedActionCount != 0 || State.bLastCommandHasOutcome ||
             State.bLastCommandAccepted || State.bLastCommandCommitted)
         { return Finish(TEXT("Unexpected options or command outcome.")); }
-        if (Step == EStep::Response)
-        {
-            if (!State.bUnknown || State.bCanReconcile || !Requests.Retained(*Session, *Original) ||
-                State.LastHttpStatus != 400 || !State.LastOutcomeCode.Equals(TEXT("canonical_schema_invalid"), ESearchCase::CaseSensitive) ||
-                !State.Error.Contains(TEXT("HTTP 400"), ESearchCase::CaseSensitive) ||
-                !State.Error.Contains(TEXT("canonical_schema_invalid"), ESearchCase::CaseSensitive) ||
-                !State.Error.Contains(TEXT("validation at $.submission."), ESearchCase::CaseSensitive) ||
-                State.SessionRevision != Original->Revision || State.DecisionPresentation != Presentation::Unavailable ||
-                State.Counteroffensive || !State.RequestId.IsEmpty() || Session->CanBeginPlayerHandoff() ||
-                Warhammer::LiveCore::CanInspect(State) ||
-                !Warhammer::LiveCore::ShowDeclineSnapshot(State, Id, TEXT("player-a"), SubmittedVersion))
-            { return Finish(TEXT("Expected HTTP 400 at $.submission, no receipt and a locked read-only board.")); }
-            Test->AddInfo(TEXT("One player POST. HTTP 400 canonical_schema_invalid at $.submission. No acceptance or replay."));
-            return Finish(nullptr);
-        }
         if (!Warhammer::LiveCore::CanInspect(State) || State.LastHttpStatus != 200 || !State.Error.IsEmpty() ||
-            !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive) ||
             !State.RequestType.Equals(TEXT("submit_stratagem_target_proposal"), ESearchCase::CaseSensitive))
         { return Finish(TEXT("Expected the post-attack Fight reaction.")); }
         if (bWaiting)
@@ -119,9 +99,9 @@ public:
         }
         const auto Offer = State.Counteroffensive;
         if (!Offer || State.DecisionPresentation != Presentation::Counteroffensive || Offer->Cost != 2 ||
-            Offer->bDiagnostic == bCore494 || !Offer->ViewerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
-            (bCore494 && !Offer->EligibleUnitId.Equals(TEXT("vehicles-a:khorne-lord-of-skulls"), ESearchCase::CaseSensitive)) ||
-            Offer->EligibleUnitId.IsEmpty() || !Offer->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) ||
+            Offer->bDiagnostic || !Offer->ViewerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
+            !Offer->EligibleUnitId.Equals(TEXT("vehicles-a:khorne-lord-of-skulls"), ESearchCase::CaseSensitive) ||
+            !Offer->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) ||
             Offer->Revision != State.SessionRevision || Offer->ProjectionVersion != State.ProjectionVersion)
         { return Finish(TEXT("A needs a bound Counteroffensive offer for 2 CP.")); }
         if (bUse && !Offer->Binding)
@@ -267,22 +247,6 @@ private:
     uint64 SubmittedVersion = 0;
     EStep Step = EStep::OpenA;
 };
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterRealTest,
-    "Warhammer.LiveCore.Fight.CounterSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FLiveCoreCounterRealTest::RunTest(const FString& Parameters)
-{
-    const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P5COUNTER_DISPOSABLE_SESSION"));
-    const FString Prefix = TEXT("session-p3rect-");
-    FGuid Suffix;
-    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core493 ||
-        !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
-        !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
-        !Id.Equals(Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower(), ESearchCase::CaseSensitive))
-    { AddError(TEXT("Prepare a disposable Counteroffensive on loopback port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreCounterIntegration::FCounterSessionCheck(this, Id));
-    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounter494RealTest,

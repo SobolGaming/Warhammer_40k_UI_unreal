@@ -32,12 +32,9 @@ def move(viewer, revision):
                   must_preserve_coherency=True, may_enter_engagement_range=True)
     req["interaction"].update(required_inputs=inputs, submission_variants=[variant], constraints=limits,
                               display_hints=dict(confirm_label="Submit Paths"))
-    board = base.old.board()
+    view = base.vehicle_view()
+    board = view["battlefield_view"]["authoritative"]["models_by_id"]
     board[ch.models[B]]["pose"]["position"].update(x_inches=31.25)
-    view = base.old.prior.view()
-    for row in view["model_display_by_id"].values():
-        row.update(starting_wounds=24, wounds_remaining=24)
-    view["battlefield_view"]["authoritative"].update(models_by_id=board, objectives_by_id=deepcopy(returned.OBJECTIVES))
     ledger = [dict(player_id=player, command_points=2, transactions=[]) for player in (A, B)]
     view.update(viewer_role="player", viewer_player_id=viewer, game_id=GAME, current_battle_phase="charge",
                 current_setup_step=None, stage="battle", battle_round=1, active_player_id=B,

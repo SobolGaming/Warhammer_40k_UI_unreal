@@ -75,7 +75,7 @@ def check_use(record, accepted, use, game):
     request, result = record["request"], record["result"]
     offered = request["payload"]["proposal_request"]
     context = offered["context"]
-    definition = co.counter.check_definition(offered["catalog_record"])
+    definition = co.check_definition(offered["catalog_record"])
     require(request["decision_type"] == ow.REACTION and offered["proposal_kind"] == ow.KIND
             and offered["target_binding"] is None and offered["effect_selection"] is None
             and context["game_id"] == game and context["player_id"] == A
@@ -90,7 +90,7 @@ def check_use(record, accepted, use, game):
             and fight.distinct([use["use_id"], use["command_point_transaction_id"]]), "wrong accepted proposal")
     expected = dict(ids, use_id=use["use_id"], player_id=A, active_player_id=B, battle_round=1, phase="fight",
                     timing_window_id=context["timing_window_id"], selected_option_id=ow.SUBMIT,
-                    stratagem_id="counteroffensive", source_id=definition["source_id"], handler_id=co.counter.HANDLER,
+                    stratagem_id="counteroffensive", source_id=definition["source_id"], handler_id=co.HANDLER,
                     target_binding=binding, targeted_unit_instance_ids=[units[A]], affected_unit_instance_ids=[units[A]],
                     command_point_transaction_id=use["command_point_transaction_id"], command_point_cost=2,
                     command_point_modifier_ids=[], command_point_modifier_source_ids=[], effects_resolved=True,

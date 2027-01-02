@@ -92,12 +92,12 @@ struct FOffer
         return true;
     }
 
-    bool Read(ECoreProfile Profile = ECoreProfile::Core494)
+    bool Read()
     {
         FString Text, Error;
         return FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Text)) &&
             LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error,
-                View->GetStringField(TEXT("viewer_player_id")), TEXT("game-Test"), nullptr, nullptr, Profile);
+                View->GetStringField(TEXT("viewer_player_id")), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494);
     }
 
     bool Generic() const
@@ -268,7 +268,6 @@ bool FLiveCoreBlessingsIsolation494Test::RunTest(const FString& Parameters)
         Change(TEXT("Shared, repeated, out-of-range or fractional index"), Used, TEXT("decapitating_strikes"),
             MakeShared<FJsonValueArray>(Indices));
     }
-    TestTrue(TEXT("49.3 stays generic"), Offer.Read(ECoreProfile::Core493) && Offer.Generic());
     if (!TestTrue(TEXT("Same-revision refresh restores a fresh offer"), Offer.Read() && State.CurrentBlessings())) { return false; }
     State.bHandoffPending = true;
     TestTrue(TEXT("Hide detail during handoff"), !State.CurrentBlessings() &&
@@ -377,7 +376,6 @@ bool FLiveCoreBlessingsSecondViewerTest::RunTest(const FString& Parameters)
     Change(TEXT("A's Idol"), Offer.Data, TEXT("idol_source_model_ids"), MakeShared<FJsonValueArray>(Idols));
     Faces.Swap(0, 2);
     Change(TEXT("Stale dice copy"), Offer.Pair, TEXT("dice_values"), MakeShared<FJsonValueArray>(Faces));
-    TestTrue(TEXT("49.3 stays generic"), Offer.Read(ECoreProfile::Core493) && Offer.Generic());
     TestTrue(TEXT("Current B delivery restores annotations"), Offer.Read() && State.CurrentBlessings());
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
     TestTrue(TEXT("Returning to A clears B's controls and dice"), Waiting());

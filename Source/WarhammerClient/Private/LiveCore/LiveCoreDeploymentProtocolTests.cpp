@@ -1395,7 +1395,7 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
     FString Error;
     auto Read = [&](const FString& Body)
     { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1"),
-        nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core493); };
+        nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494); };
     TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(
         Original, TEXT("session-test"), State, Error, TEXT("player-b"), TEXT("game-1")));
     TestFalse(TEXT("Wrong authenticated game"), LiveCoreProtocol::ReadProjection(
@@ -1431,8 +1431,6 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
         return Read(Body) && !State.Deployment.IsSet() && State.Options.IsEmpty() &&
             State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment;
     };
-    TestTrue(TEXT("No multi-model Strategic Reserves offer on 49.3"),
-        Withheld(LiveCoreDeploymentTest::ReserveProjection(2, TEXT("strategic_reserves"))));
     auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
         const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
@@ -1500,12 +1498,11 @@ FString ArrivalProjection494(int32 Count)
     return Body;
 }
 
-bool ReadArrival494(FLiveCoreState& State, const FString& Body,
-    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494)
+bool ReadArrival494(FLiveCoreState& State, const FString& Body)
 {
     FString Error;
     return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error,
-        TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile);
+        TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494);
 }
 
 TArray<Warhammer::LiveCore::FDeploymentRow> ArrivalRows494()
@@ -1538,12 +1535,11 @@ bool FLiveCoreArrivalBindings494Test::RunTest(const FString& Parameters)
         Offer.Members[0].ModelId == TEXT("model-3") && Offer.Members[0].RadiusInches == 3.125 &&
         Offer.Members[1].ModelId == TEXT("model-2") && Offer.Members[2].ModelId == TEXT("model-1"));
 
-    auto Withheld = [&](const FString& Input, Profile Version = Profile::Core494)
+    auto Withheld = [&](const FString& Input)
     {
-        return ReadArrival494(State, Input, Version) && !State.Deployment && State.Options.IsEmpty() &&
+        return ReadArrival494(State, Input) && !State.Deployment && State.Options.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
     };
-    TestTrue(TEXT("49.3 never exposes the two-method editor"), Withheld(Body, Profile::Core493));
     FString Error;
     TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"),
         State, Error, TEXT("player-b"), TEXT("game-1"), nullptr, nullptr, Profile::Core494));
@@ -1704,13 +1700,12 @@ bool FLiveCoreReserveSquadBindings494Test::RunTest(const FString&)
     using namespace LiveCoreDeploymentTest;
     using Profile = LiveCoreProtocol::ECoreProfile;
     const FString Body = SquadProjection494(5);
-    const auto Withheld = [](const FString& Input, Profile Version = Profile::Core494)
+    const auto Withheld = [](const FString& Input)
     {
         FLiveCoreState State;
-        return ReadArrival494(State, Input, Version) && !State.Deployment && State.Options.IsEmpty() &&
+        return ReadArrival494(State, Input) && !State.Deployment && State.Options.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
     };
-    TestTrue(TEXT("No group offer on 49.3"), Withheld(Body, Profile::Core493));
     TestTrue(TEXT("No oversized squad"), Withheld(SquadProjection494(6)));
     auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
@@ -1796,35 +1791,32 @@ bool FLiveCoreSingleMethod494Test::RunTest(const FString& Parameters)
 {
     using namespace LiveCoreDeploymentTest;
     using Choice = ELiveCorePlacementChoice;
-    for (const auto Profile : {LiveCoreProtocol::ECoreProfile::Core493, LiveCoreProtocol::ECoreProfile::Core494})
+    FLiveCoreState State;
+    for (const bool bDeep : {true, false})
     {
-        FLiveCoreState State;
-        for (const bool bDeep : {true, false})
+        const FString Body = bDeep ? DeepStrikeProjection(3) : ReserveProjection(1, TEXT("strategic_reserves"));
+        auto Rows = ArrivalRows494();
+        if (!bDeep) { Rows.RemoveAt(0, 2); }
+        Warhammer::LiveCore::FDeploymentDraft Draft;
+        if (!TestTrue(TEXT("Single-method offers keep ordinary review"),
+            ReadArrival494(State, Body) && State.Deployment && !State.Deployment->ArrivalMethods &&
+            Draft.Review(*State.Deployment, Rows) && Draft.PlacementChoice() == Choice::Offered &&
+            !LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Draft.Poses).IsEmpty()))
+        { return false; }
+        const auto Reviewed = Draft.Poses;
+        Draft.Edit();
+        for (const auto Method : {Choice::DeepStrike, Choice::StrategicReserves})
         {
-            const FString Body = bDeep ? DeepStrikeProjection(3) : ReserveProjection(1, TEXT("strategic_reserves"));
-            auto Rows = ArrivalRows494();
-            if (!bDeep) { Rows.RemoveAt(0, 2); }
-            Warhammer::LiveCore::FDeploymentDraft Draft;
-            if (!TestTrue(TEXT("Single-method offers keep ordinary review"),
-                ReadArrival494(State, Body, Profile) && State.Deployment && !State.Deployment->ArrivalMethods &&
-                Draft.Review(*State.Deployment, Rows) && Draft.PlacementChoice() == Choice::Offered &&
-                !LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Draft.Poses).IsEmpty()))
-            { return false; }
-            const auto Reviewed = Draft.Poses;
-            Draft.Edit();
-            for (const auto Method : {Choice::DeepStrike, Choice::StrategicReserves})
-            {
-                TestTrue(TEXT("Only the new two-method proposal can override the offered method"),
-                    !Draft.SelectArrivalMethod(*State.Deployment, Method) &&
-                    LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Reviewed, Method).IsEmpty());
-            }
+            TestTrue(TEXT("Only the new two-method proposal can override the offered method"),
+                !Draft.SelectArrivalMethod(*State.Deployment, Method) &&
+                LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Reviewed, Method).IsEmpty());
         }
-        TestTrue(TEXT("A reserve squad requires verified aliases and board interaction"),
-            ReadArrival494(State, ReserveProjection(3, TEXT("strategic_reserves")), Profile) && !State.Deployment);
-        TestTrue(TEXT("A Deep Strike proposal still cannot offer two methods"),
-            ReadArrival494(State, ArrivalProjection494(3).Replace(TEXT("strategic_reserves_placement"),
-                TEXT("deep_strike_placement")), Profile) && !State.Deployment);
     }
+    TestTrue(TEXT("A reserve squad requires verified aliases and board interaction"),
+        ReadArrival494(State, ReserveProjection(3, TEXT("strategic_reserves"))) && !State.Deployment);
+    TestTrue(TEXT("A Deep Strike proposal still cannot offer two methods"),
+        ReadArrival494(State, ArrivalProjection494(3).Replace(TEXT("strategic_reserves_placement"),
+            TEXT("deep_strike_placement"))) && !State.Deployment);
     return true;
 }
 

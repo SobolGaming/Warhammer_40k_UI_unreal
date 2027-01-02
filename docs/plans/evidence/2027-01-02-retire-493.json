@@ -1,0 +1,103 @@
+{
+  "platform": "Windows x64, Python 3.12, UE 5.8.3 Development Editor",
+  "base": "d74b3b36fb8c1a76c23339370d907f9347946772",
+  "scope": "Test retirement only. All times in seconds. Independent fresh processes on a shared workstation. No graphical or live game verification.",
+  "histories": [
+    {
+      "source": "8613632ac9cabe702aa1199cc5895a237006f1cc",
+      "passed": 2013,
+      "orderedSha256": "c9687da23896c420e7f1e17624e2ea827ec5d9a0443bf3b27411856b0a40a45d",
+      "discovery": 44.71,
+      "discoveryAndTests": 743.154,
+      "processWall": 764.213,
+      "processCpu": 736.047
+    },
+    {
+      "source": "8ad00a075ee8053f6e291fa53765fbc17b3f7d45",
+      "passed": 1989,
+      "orderedSha256": "57a4fffa7a6e07468b76340447f296966b61f76b829f46ed4a672d4e038c64ad",
+      "discovery": 45.388,
+      "discoveryAndTests": 788.485,
+      "processWall": 811.792,
+      "processCpu": 778.594
+    },
+    {
+      "source": "786b97c68a02aaba1303f86187d1b6cb73514567",
+      "passed": 1989,
+      "orderedSha256": "57a4fffa7a6e07468b76340447f296966b61f76b829f46ed4a672d4e038c64ad",
+      "discovery": 40.628,
+      "discoveryAndTests": 808.483,
+      "processWall": 832.713,
+      "processCpu": 801.453
+    },
+    {
+      "source": "ece9d8a1cacaa8daaf3db81ecc39f9f2f6375639",
+      "passed": 1989,
+      "orderedSha256": "57a4fffa7a6e07468b76340447f296966b61f76b829f46ed4a672d4e038c64ad",
+      "discovery": 42.954,
+      "discoveryAndTests": 823.471,
+      "processWall": 845.512,
+      "processCpu": 805.125
+    },
+    {
+      "source": "587e4561132858f327edd6ba66a3949753f9526c",
+      "passed": 1989,
+      "orderedSha256": "57a4fffa7a6e07468b76340447f296966b61f76b829f46ed4a672d4e038c64ad",
+      "discovery": 44.92,
+      "discoveryAndTests": 756.891,
+      "processWall": 777.408,
+      "processCpu": 741.094
+    }
+  ],
+  "removedTime": 0.575,
+  "removedIds": [
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_bad_session_and_cli_arguments_are_private",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_crossed_or_incomplete_history",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_final_projection_guards",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_hidden_input_or_fail_closed",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_history_semantics",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_initial_privacy_and_version",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_read_only_workflow",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_receipt_is_exclusive_and_bound_to_the_game",
+    "test_prepare_p4_fresh_match.FreshMatchTests.test_transport_failure_is_private_and_never_retried",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_both_supports_go_directly_to_the_path_on_low_and_high_rolls",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_cli_scopes_path_credentials_and_read_only_verification",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_different_shape_or_invalid_receipt_stops_before_player_reads",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_game_configuration_is_distinct_and_wrong_session_is_rejected_before_a_command",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_intervening_decisions_remain_unanswered",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_one_direct_witness_and_identical_roll_must_reach_both_histories",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_requires_one_movement_entry_for_b_immediately_before_the_unit_choice",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_stale_cross_viewer_or_spent_cp_and_later_choices_fail_verification",
+    "test_prepare_p4_vehicle_advance.VehicleAdvance.test_wrong_path_actor_roll_shape_or_source_prevents_receipt",
+    "test_prepare_p5_counteroffensive.CounteroffensiveTests.test_destroyed_is_untested",
+    "test_prepare_p5_counteroffensive.CounteroffensiveTests.test_opens_at_counteroffensive_and_verify_never_retries",
+    "test_prepare_p5_counteroffensive.CounteroffensiveTests.test_reject_an_unaffordable_offer",
+    "test_prepare_p5_counteroffensive.CounteroffensiveTests.test_reject_changed_pending_status_revision_and_board",
+    "test_prepare_p5_counteroffensive.CounteroffensiveTests.test_reject_wrong_actor_target_window_or_cost",
+    "test_prepare_p5_counteroffensive.CounteroffensiveTests.test_reject_wrong_history_or_stale_last_save"
+  ],
+  "editor": {
+    "source": "8ad00a075ee8053f6e291fa53765fbc17b3f7d45",
+    "buildSeconds": 258.675,
+    "discoverySeconds": 25.788,
+    "unitAndCamera": 569,
+    "originalCount": 893,
+    "originalOrderedSha256": "5ea15aaf721ae5d969a3a820e4dff95cb25dd625514a6ca5c4fedecff28d8ea4",
+    "remainingCount": 888,
+    "remainingOrderedSha256": "ca3e7c0b86021804f29a20940e0276167aac543a7aed572c86ab0e5e5b5518c5",
+    "removed": [
+      "Warhammer.LiveCore.Deployment.FreshPathSession",
+      "Warhammer.LiveCore.Fight.CounterSession",
+      "Warhammer.LiveCore.Integration.OvalAdvance",
+      "Warhammer.LiveCore.Integration.RectAdvance",
+      "Warhammer.LiveCore.Reaction.OverwatchSession"
+    ]
+  },
+  "overlap": "Baseline overlapped Editor jobs. Candidate runs overlapped one another, compilation or package tests at varying loads. Three earlier runs predate fixes. Do not sum wall times as elapsed savings.",
+  "reviews": {
+    "source": "587e4561132858f327edd6ba66a3949753f9526c",
+    "code": "PASS",
+    "requirements": "PASS",
+    "settings": "Fresh, separate instruction-limited read-only agents. No chat history, peer reports, author commentary, network, approval requests, test runs or writes requested."
+  }
+}

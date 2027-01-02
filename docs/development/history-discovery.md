@@ -39,11 +39,11 @@ if ($LASTEXITCODE) { throw 'History runner controls failed' }
 
 ## Commands
 
-For current branches from [#317](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/317) use this inventory from the Unreal repository root in PowerShell 7 with CPython 3.12. The current [migration plan](../plans/unreal-migration-plan.md#history-cleanup--return-fire-checkpoints) owns acceptance. Older instructions with a pinned revision describe that revision only. When reusing them with newer source, substitute this history command once. Keep their other controls.
+Use the inventory for the checked-out source from the Unreal repository root in PowerShell 7 with CPython 3.12. After [49.3 retirement](../plans/unreal-migration-plan.md#retirement-of-unreachable-493-tests), 1,989 histories remain. Older pinned revisions, including [#317](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/317) and the original #319 candidate, retain their own inventories. When following an earlier guide on current source, substitute the command below once. Keep its other controls.
 
 ```powershell
 $history = Join-Path ([IO.Path]::GetTempPath()) ('history-' + [guid]::NewGuid().ToString('N') + '.json')
-python -I -B tests/migration/run_history_tests.py --expected 2013 --expected-sha256 c9687da23896c420e7f1e17624e2ea827ec5d9a0443bf3b27411856b0a40a45d --report $history
+python -I -B tests/migration/run_history_tests.py --expected 1989 --expected-sha256 57a4fffa7a6e07468b76340447f296966b61f76b829f46ed4a672d4e038c64ad --report $history
 if ($LASTEXITCODE) { throw 'History suite failed' }
 Get-Content -LiteralPath $history -Raw | ConvertFrom-Json | Select-Object passed,inventoryMatched,expected,orderedSha256,discoverySeconds,wallSeconds
 ```

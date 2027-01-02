@@ -126,7 +126,7 @@ def verify_view(session, viewer, before):
             and status["actor_id"] == B and status["decision_type"] == request["decision_type"]
             and status["pending_request_id"] == request["request_id"]
             and request["schema_version"] == "decision-request-view-v6-viewer-identities", "stale or wrong successor")
-    overwatch.check_reaction(view, require_offer=True)
+    overwatch.check_reaction(view)
     require(focus.board(view, points=rifle.MOVED) == before["rows"] and balances(view) == before["ledgers"]
             and digest(view["model_display_by_id"]) == before["display"], "model or balance drift")
     events = rifle.multi.viewer_events(session, viewer, before, dict(revision=revision), view)

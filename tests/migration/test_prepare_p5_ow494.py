@@ -146,6 +146,9 @@ class OverwatchTests(unittest.TestCase):
         before = self.views[B][0]
         request = before["pending_decision"]
         ui = request["interaction"]
+        # The full descriptor must remain valid JSON, including optional display data.
+        with patch.dict(ui, display_hints={"value": float("inf")}), self.assertRaises(ValueError):
+            ow.offer(before)
         old = "proposal-payload.schema.json#/$defs/stratagem_target_binding"
         for target, change in ((ui["constraints"], dict(proposal_schema_ref=old)),
                                (ui["submission_variants"][0], dict(proposal_schema_ref=old)),

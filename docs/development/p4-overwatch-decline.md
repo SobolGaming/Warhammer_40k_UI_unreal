@@ -1,5 +1,7 @@
 # P4-RX1 verification
 
+> Historical 49.3.0 instructions. Use the original client revision to reproduce these results. The [current test inventory](../plans/unreal-migration-plan.md#retirement-of-unreachable-493-tests) excludes this route.
+
 Use the head of `codex/p4-overwatch-decline` with the exact Core 49.3.0 development server. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. This is a diagnostic for a known HTTP failure. Use a new disposable game only. The test cannot prove progression past the reaction.
 
 ## Verified Windows copy

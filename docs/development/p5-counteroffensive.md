@@ -1,5 +1,7 @@
 # P5-FI13 verification
 
+> Historical 49.3.0 instructions. Use the original client revision to reproduce these results. The [current test inventory](../plans/unreal-migration-plan.md#retirement-of-unreachable-493-tests) excludes this route.
+
 Use the head of `codex/p5-counteroffensive` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the two-vehicle development game. The helper reaches B’s Charge phase, selects the single enemy, completes one Charge Move, declines Crushing Impact, declines both Fight start offers and plays both Pile In answers before declining Hack and Slash. B selects its fighter, declines Apoplectic Clarity and declares all seven Strike attacks against A. The helper declines Frenzied Resilience as A if offered. B declines seven hit re-rolls and spends 1 CP on the first wound re-roll. A keeps all save dice. This route needs A to have the option to respond.
 
 ## Verified Windows copy

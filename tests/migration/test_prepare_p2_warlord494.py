@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 here = Path(__file__).resolve().parent
 check = SimpleNamespace(**runpy.run_path(str(here / "prepare_p2_warlord494.py")))
-fresh = SimpleNamespace(**runpy.run_path(str(here / "test_prepare_p4_fresh_match.py")))
+fresh = SimpleNamespace(**runpy.run_path(str(here / "fresh_match_fixture.py")))
 pledge = SimpleNamespace(**runpy.run_path(str(here / "test_prepare_p5_pledge494.py")))
 A, B = PLAYERS = fresh.PLAYERS
 GAME, SESSION = fresh.GAME, fresh.SESSION
@@ -25,8 +25,7 @@ MISSION = dict(terrain_layout_id=check.pledge.LAYOUT, mission_pool_entry_id="mis
 
 
 def snapshot(viewer, pending, revision, after):
-    meta, projection = fresh.snapshot(viewer, pending, revision, after)
-    meta.update(server_contract_version="49.4.0", engine_build_id=check.ow.BUILD)
+    meta, projection = fresh.snapshot(viewer, pending, revision, after, check.ow.BUILD)
     view = projection["projection"]
     rows, cards = {}, {}
     for actor, model in MODELS.items():
@@ -41,7 +40,6 @@ def snapshot(viewer, pending, revision, after):
                             datasheet_id="000004077", starting_wounds=16, wounds_remaining=16)
     board = dict(battlefield_id="table", authoritative=dict(models_by_id=rows, objectives_by_id={}))
     view.update(battlefield_view=board, model_display_by_id=cards, mission_setup=deepcopy(MISSION),
-                public_command_point_ledgers=[dict(player_id=p, command_points=0, transactions=[]) for p in PLAYERS],
                 public_victory_point_ledgers=[dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS],
                 public_stratagem_use_records=[], public_secondary_mission_choices=[])
     if after:

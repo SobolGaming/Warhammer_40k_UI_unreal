@@ -18,7 +18,6 @@ from types import SimpleNamespace
 
 here = Path(__file__).resolve().parent
 ow = SimpleNamespace(**runpy.run_path(str(here / "prepare_p5_ow494.py")))
-counter = SimpleNamespace(**runpy.run_path(str(here / "prepare_p5_counteroffensive.py")))
 sweep = SimpleNamespace(**runpy.run_path(str(here / "prepare_engaged_sweep.py")))
 core, digest, decision = ow.core, ow.digest, ow.decision
 fight, melee, pile, roll = sweep.fight, sweep.melee, sweep.pile, sweep.roll
@@ -29,6 +28,11 @@ SESSION = "session-" + PREFIX + r"[0-9a-f]{32}"
 ENV = "WH_P5CO494_DISPOSABLE_SESSION"
 EVENTS = ["decision_recorded", "stratagem_window_declined", "reaction_window_resolved",
           "reaction_parent_resumed", "decision_requested", "fight_activation_selection_requested"]
+TRIGGER = "just_after_enemy_unit_has_fought"
+HANDLER = "core:counteroffensive"
+TAIL = ["attack_sequence_models_attacked", "attack_sequence_completed", "melee_attack_sequence_completed",
+        "fight_selection_completed", "unit_has_fought", "fight_activation_completed", "reaction_window_opened",
+        "decision_requested"]
 SHARED = ("ledgers", "health", "models", "objectives")
 
 
@@ -353,11 +357,29 @@ def finish_sweep(route):
     raise SystemExit("P5 Counteroffensive 49.4 failed - Sweep limit")
 
 
+def check_definition(record):
+    definition = record["definition"]
+    timing = dict(trigger_kind=TRIGGER, phase="fight", timing_window_id=None)
+    target = dict(target_kind="friendly_unit", enumerable=False, target_policy_id="counteroffensive_unit",
+                  required_keywords=[], required_keywords_any=[], required_faction_keywords=[], excluded_keywords=[],
+                  excluded_faction_keywords=[])
+    require(record["record_id"].strip() and record["disabled"] is False and record["availability_kind"] == "core"
+            and record["detachment_id"] is None and definition["stratagem_id"] == "counteroffensive"
+            and definition["name"] == "Counteroffensive" and definition["category"] == "strategic_ploy"
+            and definition["handler_id"] == HANDLER and definition["source_id"] == "gw-11e-core-stratagems:core:counteroffensive"
+            and type(definition["command_point_cost"]) is int and definition["command_point_cost"] == 2
+            and digest(definition["target_spec"]) == digest(target) and digest(definition["timing"]) == digest(timing)
+            and definition["eligible_roll_types"] == [] and definition["restriction_policy"]["same_stratagem_per_phase"] is True
+            and digest(definition["effect_payload"]) == digest(dict(requires_opponent_turn=True)),
+            "wrong stratagem, cost or target policy")
+    return definition
+
+
 def offer(frame):
     req, game = frame.request, frame.view["game_id"]
     p = frame.view["pending_proposal"]
     catalog, ctx = p["catalog_record"], p["context"]
-    counter.check_definition(catalog)
+    check_definition(catalog)
     window, trigger = ctx["timing_window_id"], ctx["trigger_payload"]
     selection = trigger["fought_selection"]
     event, key = trigger["trigger_event_id"], req["request_id"]
@@ -368,12 +390,12 @@ def offer(frame):
                                           trigger_event_id=event, eligible_unit_instance_ids=[units[A]])),
             "wrong completed activation or eligible unit")
     turn = dict(game_id=game, phase="fight", battle_round=1, active_player_id=B)
-    context = dict(turn, player_id=A, trigger_kind=counter.TRIGGER, trigger_payload=trigger, timing_window_id=window)
+    context = dict(turn, player_id=A, trigger_kind=TRIGGER, trigger_payload=trigger, timing_window_id=window)
     identity = dict(request_id=key, actor_id=A, decision_type=ow.REACTION)
     proposal = dict(identity, proposal_kind=ow.KIND, context=context, catalog_record=catalog,
                     target_binding=None, effect_selection=None)
-    descriptor = dict(descriptor_id="core-counteroffensive-after-enemy-fought", source_rule_id=counter.HANDLER,
-                      phase="fight", source_step="fight", trigger_kind=counter.TRIGGER, metadata=trigger)
+    descriptor = dict(descriptor_id="core-counteroffensive-after-enemy-fought", source_rule_id=HANDLER,
+                      phase="fight", source_step="fight", trigger_kind=TRIGGER, metadata=trigger)
     timing = dict(turn, descriptor=descriptor, trigger_event_id=event, window_id=window)
     reaction = dict(timing_window=timing, eligible_player_ids=[A], blocks_parent=True)
     handler = dict(proposal_request=proposal, declinable=True)
@@ -403,7 +425,7 @@ def check_opening(before, frame):
             "positions, objectives or CP changed during Sweep")
     events = collect_sweep(before, frame)
     fight.history(events, before.row, row)
-    require([e["event_type"] for e in events[-8:]] == counter.TAIL
+    require([e["event_type"] for e in events[-8:]] == TAIL
             and not any(e["event_type"] in ("command_points_spent", "stratagem_used") for e in events),
             "unexpected Sweep history")
     context = before.request["payload"]["stratagem_context"]
@@ -439,7 +461,7 @@ def check_history(events, before, frame):
     fight.choose(record, A, ow.SUBMIT, dict(submission_kind="decline_stratagem_window"))
     reaction = issued["payload"]["reaction_window"]
     expected = dict(game_id=frame.view["game_id"], battle_round=1, active_player_id=B, player_id=A,
-                    phase="fight", trigger_kind=counter.TRIGGER, timing_window_id=reaction["timing_window"]["window_id"],
+                    phase="fight", trigger_kind=TRIGGER, timing_window_id=reaction["timing_window"]["window_id"],
                     decision_type=ow.REACTION, request_id=before["request"], result_id=result["result_id"])
     resume = dict(reaction_window=reaction, parent_phase="fight", parent_step="fight", decision_record=record)
     require(digest(declined) == digest(expected) and digest(resolved) == digest(resumed) == digest(resume),

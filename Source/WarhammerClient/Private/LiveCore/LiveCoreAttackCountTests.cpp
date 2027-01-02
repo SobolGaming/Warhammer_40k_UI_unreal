@@ -13,7 +13,7 @@ constexpr EAutomationTestFlags CountFlags = EAutomationTestFlags_ApplicationCont
 constexpr const TCHAR* UseId = TEXT("use-stratagem:command-reroll:target:Unit-A");
 constexpr const TCHAR* PassId = TEXT("decline_stratagem_window");
 
-// Synthetic public 49.3 fields. Options and legal actions have opposite orders.
+// Synthetic public roll fields. Options and legal actions have opposite orders.
 FString CountProjection()
 {
     FString Wire = TEXT(R"({
@@ -545,7 +545,7 @@ struct FChargeMissTrace
         Projection = Encode(Envelope);
         FString ReadError;
         return LiveCoreProtocol::ReadProjection(Projection, History.Range.Session, State, ReadError,
-            History.Range.Viewer, History.Range.Game, &History, nullptr, LiveCoreProtocol::ECoreProfile::Core493) &&
+            History.Range.Viewer, History.Range.Game, &History, nullptr, LiveCoreProtocol::ECoreProfile::Core494) &&
             !History.NextDigest.IsEmpty();
     }
 
@@ -652,7 +652,7 @@ bool FLiveCoreChargeMissScopeTest::RunTest(const FString& Parameters)
         TEXT(R"("current_battle_phase":"charge")"));
     TestTrue(TEXT("A different phase still loads but cannot trigger a history read"),
         LiveCoreProtocol::ReadProjection(WrongPhase, Range.Session, State, Error, Range.Viewer, Range.Game, &Trace.History,
-            nullptr, LiveCoreProtocol::ECoreProfile::Core493) &&
+            nullptr, LiveCoreProtocol::ECoreProfile::Core494) &&
         Trace.History.NextDigest.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
     return true;
 }
