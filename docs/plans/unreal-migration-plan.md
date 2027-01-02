@@ -1,12 +1,59 @@
 # Unreal client migration and development plan
 
-**Revision 1062, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1064, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-DRAWB — Answer the following Tactical draw on 49.6
+
+On `codex/p2-drawb-496`, continue from [Shooting](#p2-shooter--choose-a-shooter-and-shooting-type-on-496). Let the active viewer answer the following Command draw using the same [Core option](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/docs/ADAPTER_DECISION_CONTRACT.md) boundary as the opening draw. Stop at the resulting interaction. No further card decision, Movement, weapon declaration or new game fixture in this slice.
+
+- [x] Bind the issued draw to the actor, viewer, game, session, request, revision, board, missions and exact row. Preserve stale, replay, uncertain delivery, refusal, refresh, privacy and handoff checks. Show the confirmation only to the actor.
+- [x] Read the authoritative result and the next supported view for each player. Retain previous authorized cards, selections, CP, VP, models and board. Display newly visible active and discarded cards with clear ownership. Respect redaction and stop safely at unsupported interactions. Do not predict eligibility, card identity, order or the next decision.
+- [x] Replace obsolete read-only assertions. Extend shared controls for both viewers and the existing 49.6 real game through one more draw. Cover malformed responses, identity, privacy and recovery. Record inventory and timing changes.
+
+### Following draw verification
+
+**Frontier slot 48 on parent `a6fb8de02ae77c64c221289076de6bd8ece8b0d9`.** Use [the frontier schedule](#choose-complementary-games). Next scheduled expansion is slot 50.
+
+- [x] Freeze the runtime source, complete independent CODE and requirements reviews, build the Windows Development Editor and run focused interaction, privacy and recovery tests, discovery, the five Slate controls, Unit and Camera, launcher controls, [ordered histories](../development/history-discovery.md#commands) and both transport checks.
+- [x] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in independent 49.6.0 games, plus the delayed observer. Build and check Resources, Managed, Attach, 49.5, 49.4 and default in the verified [current installation](#windows-playtest-slot). Record the actual requests, any gaps and timing. Linux remains untested.
+- [x] **P2-DRAWB496-V1, required before merge.** Codex runs one visible Managed game when the display is free. No owner retest is required. Use Windows x64, UE 5.8.3 and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [build and install](../development/p2-selection-496.md#prepare-and-compile) with both `$expectedSource` values set to the reviewed runtime SHA and a fresh copy label. Use that receipt with the [Managed launch steps](../development/p2-outcome-496.md#build-and-verify). Verify the physical current installation before every launch. Allow one game window for up to 23 minutes for entry and observation. Keep request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check the [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both A units. Place both squads at the [Scout positions](../development/p2-selection-496.md#scout-positions). Pass both redeploys and pre-battle actions. Use Hand off and Ready for each viewer change.
+2. Select the Scouts, Deep Strike and the vehicle in turn when offered. Choose Remain Stationary for each. Inspect the issued reaction on both viewers. Check privacy, actor, description and unchanged board. Refresh the actor, decline once and verify the response and actual next request.
+3. Check Shooting handoff, refresh A and select the Scouts. Check the displayed shooting types, choose Normal if offered and inspect the actual outcome. At Command, verify that A can only hand off, B sees the issued draw count and Refresh keeps the offer. Confirm the draw once as B.
+4. Inspect the returned cards and prompt. Refresh, hand off and refresh the other player. Verify authorized titles and privacy, ten placed and four unplaced models, CP, VP, missions and terrain. Record the fixed executable path, hash, statuses, captures, timings and clean shutdown. Investigate unexpected responses. Do not force the game forward.
+
+### Following draw results
+
+[Runtime 21e6e082](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/21e6e0825d96da8bebd3ff04ed215e86b0ce7a45) passed independent CODE and requirements reviews. The initial review found that an authorized Beacon or guard unit could be unnamed on B’s turn. The revised display uses the visible unit name with its exact ID or the ID alone when a placed name is unavailable. The shared reopen case now checks each owner’s carrier and the handoff curtain.
+
+Both Windows Editor builds and both runs of the 15 focused cases passed. The first build recovered from a low-memory compiler retry. The final build used one compile worker. No extra game or test registration. The fixture now exercises a stale confirmation, a second viewer’s alias, malformed card and hidden request data, uncertain delivery, replay and both Tactical hands with an overlapping mission.
+
+The 49.6.0 RealSessionAction game in the Editor passed through B’s draw, B refresh, handoff to A and A refresh. The client and host agreed on 26 accepted player commands, one intentional HTTP 422 and its exact replay, 47 metadata reads and 74 projections. The added step cost one accepted command and three paired reads plus the result projection. The test body took 98.56 seconds, compared with 93.26 in #327. Each measurement is from one run. The owned host stopped without forced termination. The following decision remains read-only.
+
+[Automated evidence](evidence/2027-01-02-p2drawb496-native.json) records the same inventory as #327. All 3,188 checks passed on Windows x64. These include 605 offline, 1,989 histories, 569 Unit and Camera, four Editor games, two transport checks and 19 packaged checks. The 15 focused cases overlap the full inventory. Discovery and five passing Slate cases are separate. Both Managed and Attach ran all three 49.6 games. Resources, 49.5, 49.4 and default passed from the verified current installation. Linux is untested.
+
+| Windows tests | [#327](evidence/2027-01-02-p2shooter496-native.json) seconds | #328 seconds |
+| --- | ---: | ---: |
+| History process wall / CPU | 520.85 / 508.05 | 511.53 / 500.39 |
+| Unit and Camera process wall / CPU | 419.05 / 420.27 | 410.16 / 413.52 |
+| Three 49.6 Editor games, summed spans | 348.02 | 325.26 |
+| Time inside those games | 251.53 | 228.68 |
+| Six package groups, summed spans | 593.75 | 643.07 |
+| Packaged real game, Managed / Attach | 92.32 / 92.64 | 97.02 / 96.51 |
+| Packaged reopen, Managed / Attach | 83.01 / 81.98 | 82.25 / 122.21 |
+
+Measured intervals overlapped for 449.01 seconds. History discovery took 28.62 seconds. The expanded `ReserveRoutes496` took 13.05 seconds versus 13.63. The 175 Unit and Camera cases named for 49.5 took 285.67 of 385.35 seconds inside tests, including 101.88 for `DraughtCommand`. Of the extra 49.32 seconds across package groups, 40.23 came from the unchanged Attach reopen game. Managed and Attach native waits totaled 231.16 and 271.70 seconds respectively. One run per mode per revision, with variable hands and load. No separate Core CPU or active agent time was measured.
+
+**P2-DRAWB496-V1 passed** on 2027-01-02 UTC. Codex ran the reviewed Windows package from `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe` with SHA-256 `9d687657c2a3c0f5d859721e7582b887dc3a5fced3d08e5bac57cb29597786e2`. [Visible evidence](evidence/2027-01-02-p2drawb496-visible.json) records 960 seconds in game, 54 private captures, 22 player commands, no refusals, normal exits and confirmed host cleanup. No owner retest is needed.
+
+With both reserves held and the two Scout squads placed as above, A kept all three units stationary. B refreshed and declined Fire Overwatch once. A selected the Scouts and Normal Shooting. Core advanced to Command without a declaration. A could only hand off. B’s offer to draw two remained at revision 150 after refresh. One submission returned A Grievous Blow and Forward Position. Both viewers saw both titles in Action and Session. Only B saw When Drawn, still read-only here. Refresh preserved B at 154 with one accepted command and A at 160 with zero and a private-choice notice. Both returned HTTP 200. A retained both Fixed missions, each player had 2 CP and 0 VP, and ten models remained placed with four unplaced. Handoff hid the board. All 16 terrain outlines passed at opening and in both final views with at least 89% of each exposed perimeter detected.
 
 ## P2-SHOOTER — Choose a shooter and shooting type on 49.6
 
@@ -287,7 +334,7 @@ Each game had one creation (201), one start (200), 13 accepted player commands t
 
 ### First frontier gameplay gap
 
-[PR #323](#p2-move--movement-choices-and-remain-stationary) closed the read-only unit prompt observed in [#319](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/8613632ac9cabe702aa1199cc5895a237006f1cc/Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp#L19752-L19804). [PR #324](#p2-path--normal-move-on-core-496) carried the shared editor through a confirmed Normal Move on 49.6.0. [PR #325](#p2-advance--issued-advance-paths-on-core-496) extended the shared editor to ordinary ground Advance. [PR #326](#p2-exit--from-movement-to-the-first-shooting-choice-on-496) reached the first read-only Shooting prompt through an explicit decline. [PR #327](#p2-shooter--choose-a-shooter-and-shooting-type-on-496) carried finite Shooting through a smaller shooter list and explicit completion, or directly to the following Command draw. Next let the active player answer the issued Tactical draw there. Share the existing confirmation, card and handoff controls across the two players. Keep previous authorized cards and public balances visible, protect private choices and follow the next issued interaction. A separate weapon declaration still needs its typed editor. Preserve actor and proposal binding, uncertainty recovery, previews and handoff. Keep special movement, arrivals and deployment size work separately bounded.
+[PR #323](#p2-move--movement-choices-and-remain-stationary) closed the read-only unit prompt observed in [#319](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/8613632ac9cabe702aa1199cc5895a237006f1cc/Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp#L19752-L19804). [PR #324](#p2-path--normal-move-on-core-496) carried the shared editor through a confirmed Normal Move on 49.6.0. [PR #325](#p2-advance--issued-advance-paths-on-core-496) extended the shared editor to ordinary ground Advance. [PR #326](#p2-exit--from-movement-to-the-first-shooting-choice-on-496) reached the first read-only Shooting prompt through an explicit decline. [PR #327](#p2-shooter--choose-a-shooter-and-shooting-type-on-496) carried finite Shooting through a smaller shooter list and explicit completion, or directly to the following Command draw. [PR #328](#p2-drawb--answer-the-following-tactical-draw-on-496) extended the shared draw confirmation through B’s following Tactical hand, both viewers and the read-only successor. Next share the existing issued card responses between turns. Start with the actor’s finite When Drawn answers and their authoritative results. Preserve both hands and all viewer-specific selections and keep unsupported decisions read-only. Cover interaction types once without enumerating cards. A separate weapon declaration still needs its typed editor. Preserve actor and proposal binding, uncertainty recovery, previews and handoff. Keep special movement, arrivals and deployment size work separately bounded.
 
 ### Core observations
 

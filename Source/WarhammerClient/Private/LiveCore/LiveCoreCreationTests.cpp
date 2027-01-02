@@ -753,8 +753,13 @@ enum class EFirstUnit496 { Selection, Placement, Placed, AlphaScouts, AlphaDeep,
 enum class EAfterPlacement496
 {
     RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders, TacticalMovement,
-    FixedAction, FixedRemaining, FixedLast, FixedShooting, FixedPath, FixedRetry, FixedReaction, ShootingType, DrawB
+    FixedAction, FixedRemaining, FixedLast, FixedShooting, FixedPath, FixedRetry, FixedReaction, ShootingType, DrawB, DrawnB
 };
+
+static bool CommandB496(EAfterPlacement496 Next)
+{
+    return Next == EAfterPlacement496::DrawB || Next == EAfterPlacement496::DrawnB;
+}
 
 static bool AlphaPlacement496(EFirstUnit496 Unit)
 {
@@ -783,7 +788,7 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
     const bool bBattle496 = Next >= EAfterPlacement496::Battle;
     const bool bBattle = Step == ESetupView::Battle || bAction || bSecond || bBattle496;
     const bool bType = Next == EAfterPlacement496::ShootingType;
-    const bool bDrawB = Next == EAfterPlacement496::DrawB;
+    const bool bDrawB = CommandB496(Next);
     const bool bDraw = bDrawB || (bBattle && !bFixedA && Next < EAfterPlacement496::TacticalMovement);
     const bool bPassB = Step == ESetupView::RedeployB || Step == ESetupView::PrebattleB ||
         Next == EAfterPlacement496::RedeployB || Next == EAfterPlacement496::PrebattleB;
@@ -1307,7 +1312,7 @@ static bool AddOverwatch(FAutomationTestBase& Test, const FControl& Control, con
 
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
     EDrawOwner Owner = EDrawOwner::B, bool bStandardObjectives = false,
-    const Profile496Tests::FSetupSnapshot* Snapshot = nullptr);
+    const Profile496Tests::FSetupSnapshot* Snapshot = nullptr, const FString* ExistingProjection = nullptr);
 }
 
 namespace Profile496Tests
@@ -1464,7 +1469,7 @@ struct FSetupSnapshot
     bool Acting() const
     {
         if (Deployed()) { return bB == (Next == EAfterPlacement496::RedeployB || Next == EAfterPlacement496::PrebattleB ||
-            Next == EAfterPlacement496::FixedReaction || Next == EAfterPlacement496::DrawB); }
+            Next == EAfterPlacement496::FixedReaction || CommandB496(Next)); }
         return Revealed() ? bB != Placed() : bB == (Choices == 1);
     }
     const TCHAR* SelectionAlias() const
@@ -1491,7 +1496,9 @@ struct FSetupSnapshot
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("09"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("09"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("10"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("10")
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("10"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("11"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("11")
             };
             return *Requests[2 * (int32(Next) - int32(EAfterPlacement496::FixedAction)) + int32(bB)];
         }
@@ -1673,6 +1680,8 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
     {
         Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
         if (View.Battle()) { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
+        const bool bDrawnB = View.Next == EAfterPlacement496::DrawnB;
+        const auto Owner = bDrawnB ? EDrawOwner::B : EDrawOwner::A;
         Status->SetStringField(TEXT("decision_type"), View.Next == EAfterPlacement496::FixedShooting ? TEXT("select_shooting_unit") :
             View.Next == EAfterPlacement496::ShootingType ? TEXT("select_shooting_type") :
             View.Next == EAfterPlacement496::DrawB ? TEXT("draw_tactical_secondary_missions") :
@@ -1681,7 +1690,7 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
             View.Next == EAfterPlacement496::FixedAction ? TEXT("select_movement_action") :
             View.TacticalMovement() ? TEXT("select_movement_unit") :
             View.DeclinedOrders() ? TEXT("replace_tactical_secondary_mission") :
-            View.Drawn() ? FollowType(View.Follow, View.bB, EDrawOwner::A) :
+            View.Drawn() || bDrawnB ? FollowType(View.Follow, View.bB, Owner) :
             View.Battle() ?
             (View.bFixedA ? TEXT("select_movement_unit") : TEXT("draw_tactical_secondary_missions")) :
             View.Prebattle() ? TEXT("select_prebattle_action") :
@@ -1690,14 +1699,15 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
             View.Revealed() ? TEXT("select_deployment_unit") :
             !View.Acting() ? TEXT("hidden_decision") :
             View.Choices == 2 ? TEXT("select_reserve_declaration") : TEXT("select_secondary_missions"));
-        if (View.Drawn() && DrawMasked(View.Follow, View.bB, EDrawOwner::A))
+        if ((View.Drawn() || bDrawnB) && DrawMasked(View.Follow, View.bB, Owner))
         {
             Status->SetField(TEXT("actor_id"), MakeShared<FJsonValueNull>());
             Status->SetField(TEXT("pending_request_id"), MakeShared<FJsonValueNull>());
         }
         else if (View.Revealed() || View.Acting())
         {
-            Status->SetStringField(TEXT("actor_id"), View.Drawn() && View.Follow == EDrawStop::Target ? TEXT("player-b") :
+            Status->SetStringField(TEXT("actor_id"), (View.Drawn() || bDrawnB) && View.Follow == EDrawStop::Target ?
+                (bDrawnB ? TEXT("player-a") : TEXT("player-b")) :
                 View.Acting() ? View.Viewer() :
                 View.bB ? TEXT("player-a") : TEXT("player-b"));
             Status->SetStringField(TEXT("pending_request_id"), bStart ? NextRequest : View.Alias());
@@ -1894,7 +1904,7 @@ static FString Setup(const FControl& Control, FSetupSnapshot View)
                 "battle_round":1,"amount":1,"cap_exempt":true,"source_kind":"command_phase_start",
                 "source_id":"gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a"})"), Player, Player);
             auto Issued = Ledger + Grant;
-            if (View.Next == EAfterPlacement496::DrawB)
+            if (CommandB496(View.Next))
             {
                 Issued.ReplaceInline(TEXT(R"("command_points":1)"), TEXT(R"("command_points":2)"));
                 Issued += TEXT(",") + Grant.Replace(TEXT("grant-1-"), TEXT("grant-2-"))
@@ -2484,6 +2494,18 @@ static TSharedPtr<FJsonObject> PaymentOutcome(const FSetupSnapshot& Start, const
     return Root;
 }
 
+static bool HasDrawOffer496(const FLiveCoreState& State, const FControl& Control, const FSetupSnapshot& View)
+{
+    const auto& Draw = State.TacticalDraw;
+    return State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.OpeningDrawOffer &&
+        State.OpeningButtonOffer() == State.OpeningDrawOffer && State.RequestId == View.Alias() &&
+        State.RequestType == TEXT("draw_tactical_secondary_missions") && State.Options.Num() == 1 &&
+        State.HasAvailableOption(TEXT("draw")) && State.FiniteOptionLabel(0) == TEXT("Draw 2 Tactical missions") &&
+        Draw && Draw->Count == 2 && Draw->GameId == Control.Game && Draw->Viewer == View.Viewer() &&
+        Draw->RequestId == State.RequestId && Draw->Revision == View.Revision &&
+        Draw->ProjectionVersion == State.ProjectionVersion;
+}
+
 static bool HasMovementUnits496(const FLiveCoreState& State)
 {
     return State.Setup496 && State.FixedMovementOffer && State.OpeningButtonOffer() == State.FixedMovementOffer &&
@@ -2750,6 +2772,8 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         const auto& Current = Sender.GetState();
         const FString Case = Current.RequestType + TEXT(" / ") + Id;
         const auto Button = Current.OpeningButtonOffer();
+        const auto UsesActorCredential = [&]()
+        { return Before.bB ? Access::UsesPlayerBCredential(Sender) : Access::UsesPlayerACredential(Sender); };
         const int32 Count = Current.AcceptedActionCount;
         const int32 Placed = Current.Models.Num();
         const int32 Unplaced = Current.UnplacedModelCount;
@@ -2765,7 +2789,7 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         const auto Sent = Access::PendingBody(Sender);
         if (!Test.TestTrue(Case + TEXT(" sends exactly one bound player command"),
             Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
-            Access::UsesPlayerACredential(Sender) && NoActions(Current) && Current.bBusy &&
+            UsesActorCredential() && NoActions(Current) && Current.bBusy &&
             Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
             Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Before.Revision,
                 Before.Alias(), Id), ESearchCase::CaseSensitive))) { return false; }
@@ -2775,7 +2799,7 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
             Access::Respond(Sender, 200, Receipt.Replace(After.Alias(), ReusedRequest)) &&
             Current.bUnknown && NoActions(Current) && !Sender.CanRefresh() && !Sender.CanBeginPlayerHandoff() &&
             Reconcile(Sender, Attempts, false, Delivery(Control, After), true, 200, false, Count) &&
-            Access::PendingBody(Sender).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+            UsesActorCredential() && Access::PendingBody(Sender).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
         if (!Test.TestTrue(Case + TEXT(" receipt alone publishes no controls"),
             Access::Respond(Sender, 200, Receipt) && Current.bLastCommandCommitted && Current.bLastCommandAccepted &&
             Current.bBusy && NoActions(Current) && Attempts.Num() == 2 && !Attempts.Last().bMutation &&
@@ -2792,7 +2816,7 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         }
         return Test.TestTrue(Case + TEXT(" displays the authenticated projection once"),
             Access::Respond(Sender, 200, Body) && Current.Error.IsEmpty() && !Current.bBusy && !Current.bUnknown &&
-            (After.Next == EAfterPlacement496::DrawB ? NoActions(Current) : Current.RequestId == After.Alias()) &&
+            (CommandB496(After.Next) ? NoActions(Current) : Current.RequestId == After.Alias()) &&
             Current.ProjectionRevision == After.Revision && Current.AcceptedActionCount == Count + 1 &&
             Current.Models.Num() == Placed && Current.UnplacedModelCount == Unplaced &&
             !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; }));
@@ -2935,11 +2959,22 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         View.Revision += 43;
         return View;
     };
-    const auto ReadOnlyDraw = [&](const FLiveCoreState& View)
+    const auto CommandView = [&](const FLiveCoreState& View, const FSetupSnapshot& Expected)
     {
-        return View.Error.IsEmpty() && NoActions(View) && !View.BattleTurn && View.PublicPoints &&
+        return View.Error.IsEmpty() && View.ViewerPlayerId == Expected.Viewer() &&
+            View.ProjectionRevision == Expected.Revision && View.MissionSummary == Expected.RevealedMissions() &&
+            View.Phase == TEXT("battle / command") && View.PublicPoints && View.PublicPoints->Revision == Expected.Revision &&
             View.PublicPoints->CommandA == 2 && View.PublicPoints->CommandB == 2 &&
-            View.Phase == TEXT("battle / command") && Message(View).Contains(TEXT("Command"));
+            !View.PublicPoints->VictoryA && !View.PublicPoints->VictoryB;
+    };
+    const auto DrawPrompt = [&](const FLiveCoreState& View, const FSetupSnapshot& Expected)
+    {
+        if (!CommandView(View, Expected)) { return false; }
+        if (!Expected.bB)
+        {
+            return NoActions(View) && !View.BattleTurn && Message(View).Contains(TEXT("Player B"));
+        }
+        return HasDrawOffer496(View, Control, Expected) && Message(View).Contains(TEXT("Player B"));
     };
     const auto Next = NextDraw(Type);
     auto DrawB = Next;
@@ -2948,16 +2983,22 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     const auto DrawViewB = Setup(Control, DrawB);
     if (!Submit(Client, Type, Next, TEXT("normal"), Setup(Control, Next), nullptr) ||
         !Test.TestTrue(TEXT("Shooting / A sees the new Command resources without receiving B's control"),
-            ReadOnlyDraw(State) && Client.BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+            DrawPrompt(State, Next) && Client.BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
     Client.ContinuePlayerHandoff();
     if (!Test.TestTrue(TEXT("Shooting / B's handoff rejects a repeated transaction ID"),
         Access::Respond(Client, 200, Delivery(Control, DrawB)) &&
         Access::Respond(Client, 200, DrawViewB.Replace(TEXT("grant-2-"), TEXT("grant-1-"))) &&
         !State.Error.IsEmpty() && DisplayClearedForHandoff(State))) { return false; }
     Client.ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Command / a different count on the option cannot become a confirmation"),
+        Access::Respond(Client, 200, Delivery(Control, DrawB)) &&
+        Access::Respond(Client, 200, DrawViewB.Replace(TEXT(R"("battle_round":1,"draw_count":2)"),
+            TEXT(R"("battle_round":1,"draw_count":1)"))) &&
+        !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
+    Client.ContinuePlayerHandoff();
     if (!Test.TestTrue(TEXT("Shooting / B sees the issued Tactical draw without inheriting A's receipt"),
         Access::Respond(Client, 200, Delivery(Control, DrawB)) && Access::Respond(Client, 200, DrawViewB) &&
-        ReadOnlyDraw(State) && Message(State).Contains(TEXT("Tactical")) && Access::UsesPlayerBCredential(Client) &&
+        DrawPrompt(State, DrawB) && Access::UsesPlayerBCredential(Client) &&
         !State.bLastCommandHasOutcome && !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation; })))
     { return false; }
 
@@ -2966,6 +3007,7 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     FSetupSnapshot Many{false, 2, 129, ESetupView::NoReserve, EFirstUnit496::Placed,
         {{MoveVehicle, MoveDeep, MoveScouts}}, EAfterPlacement496::FixedShooting, false, true};
     Many.Pair = {{TEXT("beacon"), TEXT("Beacon"), true}, {TEXT("no-prisoners"), TEXT("No Prisoners")}};
+    Many.Discarded = {TEXT("a-grievous-blow"), TEXT("A Grievous Blow")};
     Many.Carrier = MoveScouts;
     auto ReopenedType = Many;
     ReopenedType.Next = EAfterPlacement496::ShootingType;
@@ -2989,18 +3031,125 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         List.TacticalCards == Titles && List.Options.Num() == 4 && List.Options[1].Id == Finish &&
         List.Options[1].SkippedShootingUnitIds == TArray<FString>{MoveVehicle, MoveDeep, MoveScouts} &&
         FocusMembers(List, 0).Num() == 1 && FocusMembers(List, 2).Num() == 3 && FocusMembers(List, 3).Num() == 5 &&
-        Submit(Larger.Get(), Many, End, Finish, WithCards(End), *SpentShooter) && ReadOnlyDraw(List) &&
+        Submit(Larger.Get(), Many, End, Finish, WithCards(End), *SpentShooter) && DrawPrompt(List, End) &&
         List.TacticalCards == Titles && List.BeaconUnit496() == MoveScouts &&
         Larger->BeginPlayerHandoff() && DisplayClearedForHandoff(List))) { return false; }
     auto OtherEnd = End;
     OtherEnd.bB = true;
     OtherEnd.Revision -= 8;
+    const auto BeforeDraw = WithCards(OtherEnd);
+    const auto BeforeHeader = Delivery(Control, OtherEnd);
     Larger->ContinuePlayerHandoff();
-    return Test.TestTrue(TEXT("Command / B sees A's public titles and the draw but no private carrier or controls"),
-        Access::Respond(Larger.Get(), 200, Delivery(Control, OtherEnd)) && Access::Respond(Larger.Get(), 200, WithCards(OtherEnd)) &&
-        ReadOnlyDraw(List) && Message(List).Contains(TEXT("Tactical")) && List.OpeningTacticalOwner == TEXT("player-a") &&
+    if (!Test.TestTrue(TEXT("Command / B sees A's public titles and can draw without seeing A's carrier"),
+        Access::Respond(Larger.Get(), 200, BeforeHeader) && Access::Respond(Larger.Get(), 200, BeforeDraw) &&
+        DrawPrompt(List, OtherEnd) && List.OpeningTacticalOwner == TEXT("player-a") &&
         List.TacticalCards == Titles && List.BeaconUnit496().IsEmpty() && !List.OpeningTacticalSummary().Contains(TEXT("Scouts")) &&
-        !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }));
+        !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }))) { return false; }
+
+    const auto OldDraw = List.OpeningButtonOffer();
+    Larger->Refresh();
+    if (!Test.TestTrue(TEXT("Command / refreshing B retires the confirmation even on an unchanged request"),
+        NoActions(List) && Access::Respond(Larger.Get(), 200, BeforeHeader) && Access::Respond(Larger.Get(), 200, BeforeDraw) &&
+        DrawPrompt(List, OtherEnd) && OldDraw != List.OpeningButtonOffer())) { return false; }
+    Attempts.Reset();
+    const auto Confirm = List.OpeningButtonOffer();
+    Larger->SubmitOption(TEXT("draw"), OldDraw);
+    Larger->SubmitOption(TEXT("draw"), State.OpeningButtonOffer());
+    if (!Test.TestTrue(TEXT("Command / B cannot use a stale button or another delivery"),
+        Attempts.IsEmpty() && DrawPrompt(List, OtherEnd))) { return false; }
+    auto& DrawState = Access::MutableState(Larger.Get());
+    DrawState.TacticalDraw->Viewer = End.Viewer();
+    Larger->SubmitOption(TEXT("draw"), Confirm);
+    if (!Test.TestTrue(TEXT("Command / a draw bound to A cannot submit as B"),
+        Attempts.IsEmpty() && Access::PendingBody(Larger.Get()).IsEmpty() && List.TacticalDraw.IsSet())) { return false; }
+    DrawState.TacticalDraw->Viewer = OtherEnd.Viewer();
+
+    // The same title can belong to both players. Keep each owner's public rows
+    // and use only this viewer's aliases and private selection payloads.
+    const auto BothHands = [&](FSetupSnapshot View, bool bResolvedBeacon = false)
+    {
+        const auto Previous = WithCards(View);
+        View.Pair = {};
+        View.Discarded = {};
+        View.Carrier = bResolvedBeacon ? BetaScouts : nullptr;
+        if (bResolvedBeacon)
+        {
+            View.Pair = {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")}, {TEXT("beacon"), TEXT("Beacon"), true}};
+        }
+        const TCHAR Source = View.bB ? TEXT('8') : TEXT('9');
+        View.References = {Source, Source, 0};
+        return DrawView(Test, Control, View.Follow, View.bB, EDrawOwner::B, true, &View, &Previous);
+    };
+    auto Owner = OtherEnd;
+    Owner.Next = EAfterPlacement496::DrawnB;
+    Owner.Revision += 3;
+    auto Masked = End;
+    Masked.Next = EAfterPlacement496::DrawnB;
+    Masked.Revision += 2;
+    const auto OwnerView = BothHands(Owner);
+    const auto MaskedView = BothHands(Masked);
+    const FString SourceB = TEXT("view-result-") + FString::ChrN(64, TEXT('8'));
+    if (!Submit(Larger.Get(), OtherEnd, Owner, TEXT("draw"), OwnerView, OtherEnd.Alias(),
+        {OwnerView.Replace(*SourceB, TEXT("malformed")), OwnerView.Replace(Owner.Alias(), Masked.Alias())})) { return false; }
+    const auto ResultVisible = [&](const FSetupSnapshot& Expected)
+    {
+        const auto Summary = List.OpeningTacticalSummary();
+        return CommandView(List, Expected) && NoActions(List) && !List.OpeningButtonOffer() &&
+            List.DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete &&
+            List.OpeningTacticalOwner == Expected.Viewer() && List.Models.Num() == 14 && !List.UnplacedModelCount &&
+            Summary.Contains(TEXT("Player A's active Tactical missions\nBeacon\nNo Prisoners")) &&
+            Summary.Contains(TEXT("Discarded: A Grievous Blow")) &&
+            Summary.Contains(TEXT("Player B's active Tactical missions\nBehind Enemy Lines\nNo Prisoners")) &&
+            (Expected.bB ?
+                List.TacticalCards == TArray<FString>{TEXT("Behind Enemy Lines"), TEXT("No Prisoners")} &&
+                List.BeaconUnit496().IsEmpty() && !Summary.Contains(TEXT("Scouts")) && Message(List).StartsWith(TEXT("When Drawn")) :
+                List.TacticalCards == Titles && List.BeaconUnit496() == MoveScouts && Summary.Contains(TEXT("Beacon: Scouts")) &&
+                Message(List).StartsWith(TEXT("Private choice")) && !Message(List).Contains(TEXT("Behind Enemy Lines")));
+    };
+    Larger->SubmitOption(TEXT("draw"), Confirm);
+    if (!Test.TestTrue(TEXT("Command / one accepted draw displays B's cards and no further control"),
+        ResultVisible(Owner) && List.bLastCommandAccepted && List.AcceptedActionCount == 1 &&
+        !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }))) { return false; }
+    Larger->Refresh();
+    if (!Test.TestTrue(TEXT("Command / refresh preserves both hands and the curtain conceals them"),
+        Access::Respond(Larger.Get(), 200, Delivery(Control, Owner)) && Access::Respond(Larger.Get(), 200, OwnerView) &&
+        ResultVisible(Owner) && Larger->BeginPlayerHandoff() && DisplayClearedForHandoff(List) &&
+        List.OpeningTacticalSummary().IsEmpty() && List.TacticalCards.IsEmpty())) { return false; }
+    TSharedPtr<FJsonObject> Revealing;
+    if (!Wire::ParseObject(MaskedView, Revealing, Error)) { return false; }
+    Revealing->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
+        SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    const auto MaskedHeader = Delivery(Control, Masked);
+    Larger->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Command / a hidden request naming an actor leaves the curtain closed"),
+        Access::Respond(Larger.Get(), 200, MaskedHeader) && Access::Respond(Larger.Get(), 200, DrawJson(Revealing)) &&
+        !List.Error.IsEmpty() && DisplayClearedForHandoff(List) && NoActions(List) && List.OpeningTacticalSummary().IsEmpty()))
+    { return false; }
+    Larger->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Command / A retains the private Beacon but cannot see B's decision or receipt"),
+        Access::Respond(Larger.Get(), 200, MaskedHeader) && Access::Respond(Larger.Get(), 200, MaskedView) &&
+        ResultVisible(Masked) && Access::UsesPlayerACredential(Larger.Get()) && !List.bLastCommandHasOutcome)) { return false; }
+    Larger->SubmitOption(TEXT("draw"), Confirm);
+    if (!Test.TestTrue(TEXT("Command / A cannot replay B's retired confirmation"),
+        ResultVisible(Masked) && Access::PendingBody(Larger.Get()).IsEmpty() &&
+        !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }))) { return false; }
+
+    // Reopen with a carrier for each player. The shared title cannot
+    // associate either private selection with the other owner's hand.
+    auto Return = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Return.Get(), Attempts);
+    const auto& Resumed = Return->GetState();
+    Return->OpenExistingSession(Endpoint, Control.Id, Owner.Viewer());
+    if (!Test.TestTrue(TEXT("Command / B can identify the resolved Beacon carrier on reopen"),
+        Access::Respond(Return.Get(), 200, Delivery(Control, Owner)) &&
+        Access::Respond(Return.Get(), 200, BothHands(Owner, true)) && CommandView(Resumed, Owner) &&
+        Resumed.BeaconUnit496() == BetaScouts && Resumed.OpeningTacticalSummary().Contains(BetaScouts) &&
+        Return->BeginPlayerHandoff() && DisplayClearedForHandoff(Resumed))) { return false; }
+    Return->ContinuePlayerHandoff();
+    return Test.TestTrue(TEXT("Command / A sees only A's carrier after handoff"),
+        Access::Respond(Return.Get(), 200, MaskedHeader) && Access::Respond(Return.Get(), 200, BothHands(Masked, true)) &&
+        CommandView(Resumed, Masked) && Resumed.BeaconUnit496() == MoveScouts &&
+        !Resumed.OpeningTacticalSummary().Contains(BetaScouts));
 }
 
 // A journal confirms the submitted answer. An external payment may
@@ -4258,14 +4407,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     State.ScoutUnitOffer || State.ReserveOffer || State.SecondaryOffer) { return false; }
                 if (bDraw)
                 {
-                    const auto& Draw = State.TacticalDraw;
-                    return State.DecisionPresentation == Presentation::FiniteOptions && State.OpeningDrawOffer &&
-                        State.OpeningButtonOffer() == State.OpeningDrawOffer && State.RequestId == View.Alias() &&
-                        State.RequestType == TEXT("draw_tactical_secondary_missions") && State.Options.Num() == 1 &&
-                        State.HasAvailableOption(TEXT("draw")) && State.FiniteOptionLabel(0) == TEXT("Draw 2 Tactical missions") &&
-                        Draw && Draw->Count == 2 && Draw->GameId == Control.Game && Draw->Viewer == View.Viewer() &&
-                        Draw->RequestId == State.RequestId && Draw->Revision == View.Revision &&
-                        Draw->ProjectionVersion == State.ProjectionVersion && FString(Prompt->Title) == TEXT("Tactical missions") &&
+                    return HasDrawOffer496(State, Control, View) && FString(Prompt->Title) == TEXT("Tactical missions") &&
                         FString(Prompt->Detail) == TEXT("Draw the requested Tactical missions for Player A.");
                 }
                 if (!bFinite && !bMoving && (!NoActions(State) || State.OpeningButtonOffer())) { return false; }
@@ -11942,12 +12084,12 @@ static TSharedPtr<FJsonObject> ReplacementRequest(FAutomationTestBase& Test, con
     const TCHAR* Player, const TCHAR* Mission, const TCHAR* Other = TEXT("no-prisoners"));
 
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
-    EDrawOwner Owner, bool bStandardObjectives, const Profile496Tests::FSetupSnapshot* Snapshot)
+    EDrawOwner Owner, bool bStandardObjectives, const Profile496Tests::FSetupSnapshot* Snapshot, const FString* ExistingProjection)
 {
     Wire::FReadError Error;
     TSharedPtr<FJsonObject> Root;
     const bool bTarget = Stop == EDrawStop::Target;
-    const auto Input = Snapshot ? Profile496Tests::Setup(Control, *Snapshot) :
+    const auto Input = ExistingProjection ? *ExistingProjection : Snapshot ? Profile496Tests::Setup(Control, *Snapshot) :
         DrawBoard(Test, Control, bViewerB ? 127 : 176, bViewerB, Owner, bTarget || bStandardObjectives);
     if (!Wire::ParseObject(Input, Root, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
@@ -12029,7 +12171,7 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         Cards.Insert(MakeShared<FJsonValueObject>(Card), 0);
     }
     View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
-    if (Snapshot && Snapshot->Next >= EAfterPlacement496::TacticalMovement) { return DrawJson(Root); }
+    if (Snapshot && bTacticalA && Snapshot->Next >= EAfterPlacement496::TacticalMovement) { return DrawJson(Root); }
     Board->SetStringField(TEXT("request_id"), Alias);
     if (Snapshot && Snapshot->DeclinedOrders())
     {
