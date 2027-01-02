@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 1056, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1057, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-ADVANCE — Issued Advance paths on Core 49.6
+
+On `codex/p2-advance-496`, extend the [ordinary ground editor](#p2-path--normal-move-on-core-496) on the standard 49.6.0 player preset. Core decides which actions are offered, rolls the bonus, validates the path and issues the next request. Separate flight, grant choices, rerolls, reserve arrival and Shooting are outside this PR. Do not invent a bonus, a legal distance or an automatic answer to another prompt.
+
+- [ ] Enable the exact issued ordinary Advance on a deployed unit. Bind the selected mode, unit, viewer, action and result to the current proposal. Read Core’s settled roll and display the bonus separately from any estimate of distance. Keep unsupported variants unavailable.
+- [ ] Reuse Normal Move editing, board aim, previews, ordered waypoints and review. Accept ordinary ground squads above five and paths above eight intermediate points. Keep the direct path for a single supported rectangle or ellipse. Delete obsolete size and disabled-action expectations. Preserve Normal Move and Remain Stationary.
+- [ ] Confirm only the reviewed proposal. Verify mismatched modes, changed roll identity, recorded refusal and correction, stale input, exact replay after uncertainty, refresh, bystanders and viewer isolation. Keep both authorized boards and the actual next request. Never issue a second Advance to resolve an uncertain answer.
+
+### Advance verification
+
+**Frontier slot 45 on parent `911b42005640b38a1c363cc9328af5bd59bfc8b9`.** Run the [scheduled expansion](#choose-complementary-games) on 49.6.0. The following scheduled expansion is slot 50.
+
+- [ ] Freeze the runtime source, obtain fresh independent CODE and requirements reviews and build Development Editor. Exercise Advance, Normal Move, larger drafts, proposal and recovery controls. Run discovery, Slate, Unit and Camera, launcher, transport, the [ordered histories](../development/history-discovery.md#commands) and applicable compatibility checks. Record inventory, time, deletions and failures.
+- [ ] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in separate games. Extend the handoff game with the deployed Scouts’ Advance. Keep the vehicle Normal Move in the first game. Verify the delayed observer, Windows packaging, Resources, 49.6.0 Managed and Attach, 49.5, 49.4 and default smokes. Use only the verified [current installation](#windows-playtest-slot). Record the first unsupported boundary. No long match or Linux claim.
+- [ ] **P2-ADVANCE496-V1, required before merge.** Codex performs this visible test with the display available. No owner retest is required. Use Windows x64 UE 5.8.3, the reviewed runtime source of this branch and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [compile, package and install](../development/p2-selection-496.md#prepare-and-compile), replacing both `$expectedSource` values with the runtime commit and using a new copy label. Use that receipt in the [fresh PowerShell launch instructions](../development/p2-outcome-496.md#build-and-verify) with Managed. Verify the complete fixed copy before every launch. One window, up to 18 minutes for desktop interaction and observation. Leave request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both the vehicle and Deep Strike, place [B and A Scouts](../development/p2-selection-496.md#scout-positions) and pass both redeploys and pre-battle actions. Use Hand off and Ready at each viewer change.
+2. Inspect A’s Scouts, select them and choose the issued Advance once. Record Core’s actual prompt and settled bonus. Refresh, verify that the roll and starting poses stay put and that B sees no editor behind the private handoff. Return to A.
+3. Reduce X by half an inch for every Scout, leaving Y and facing unchanged. Review all five destinations and paths, edit, review again and confirm once. Check HTTP status, the next prompt, all ten positions, four unplaced models, points and cards. Refresh both viewers. Enlarge the window for final terrain checks. Record the physical executable, hash, captures, response counts and clean shutdown. Investigate any refusal.
 
 ## P2-PATH — Normal Move on Core 49.6
 
