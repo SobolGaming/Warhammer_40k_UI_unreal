@@ -20181,17 +20181,19 @@ static bool BattleOpening496(const FObject& View, const FObject& Models, const F
         !MatchesInteger(View, TEXT("battle_round"), 1) ||
         !IsString(View, TEXT("current_battle_phase"), Phase) ||
         !ReadOpeningResources496(View, State, Setup)) { return false; }
+    // A's disclosed cards survive the turn change, including while B is
+    // being asked to draw. The new prompt does not describe A's inventory.
+    if (Setup.bTacticalDraw && (bMovement || bShooting || bFollowingDraw))
+    {
+        FDrawHand Hand;
+        if (!OpeningCards496(View, Request, State, Setup, Hand)) { return false; }
+    }
     if (bMovement || bShooting)
     {
         Setup.AfterDeployment = bMovement ? EAfterDeployment496::Movement : EAfterDeployment496::Shooting;
         if (!String(Request, TEXT("decision_type"), Setup.DrawDecision) ||
             !String(Request, TEXT("actor_id"), Setup.MovementActor) || !KnownPlayer(Setup.MovementActor) ||
             (!bReaction && !IsString(View, TEXT("active_player_id"), *Setup.MovementActor))) { return false; }
-        if (Setup.bTacticalDraw)
-        {
-            FDrawHand Hand;
-            if (!OpeningCards496(View, Request, State, Setup, Hand)) { return false; }
-        }
         if (bReaction) { return ReadReaction496(View, Request, Game, State, Setup, Delivery); }
         if (bPath) { return OpeningGroundPath(View, Request, Models, Board, State, Delivery, &Setup); }
         return ReadTurnChoices(View, Request, Board, Models, Options, Game, State, Setup, Delivery);
@@ -22999,13 +23001,13 @@ static void CarryTargetObservation(TSharedPtr<const FLiveCoreSetup496>& Next,
     Next = Updated;
 }
 
-// A direct reopen during placement knows the source selection even if this
-// client never submitted it. Reject its reuse before settling any receipt.
+// A direct reopen can disclose a source selection even if this client
+// never submitted it. Reject its reuse before settling any receipt.
 static bool DistinctRequest(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     return Next.Request.IsEmpty() || (!Exact(Next.Request, Earlier.Request) &&
         !Exact(Next.Request, Earlier.Selection) && !Exact(Next.Request, Earlier.PathSource) &&
-        !Exact(Next.Request, Earlier.RejectedPath));
+        !Exact(Next.Request, Earlier.RejectedPath) && !Exact(Next.Request, Earlier.ShotSource));
 }
 
 static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -23348,6 +23350,8 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     if (!Next.ShotSource.IsEmpty())
     {
         const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
+        if (Exact(Next.ShotSource, Earlier.Selection) || Exact(Next.ShotSource, Earlier.PathSource) ||
+            Exact(Next.ShotSource, Earlier.RejectedPath)) { return false; }
         if (Exact(Next.ShotSource, Earlier.Request) &&
             (!bSameViewer || !Exact(Earlier.DrawDecision, Opening495::FirstShooting) ||
                 !Exact(Next.MovementActor, Earlier.MovementActor) ||
@@ -30557,6 +30561,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             (!bAdministrator && (!Prior || !Exact(Retained.ViewerPlayerId, ExpectedViewerPlayerId) ||
                 !Exact(Prior->Cursor, Retained.SetupCursor) || Prior->Revision != Retained.ExpectedRevision ||
                 (Other && !LiveCoreProtocol::Setup496::DistinctCheckpoint(*Outcome.Setup496, *Other)) ||
+                (Prior->CanChooseShooting() && !LiveCoreProtocol::Setup496::DistinctRequest(*Outcome.Setup496, *Prior)) ||
                 (bDecline ? (!bTyped || !Retained.bBattleDecision || !Prior->CanDeclineReaction() ||
                     Retained.Deployment || !Retained.SetupBattleOption.IsEmpty()) :
                  bPath ? (!Prior->IsPath() || !Prior->CanChooseMovement() || !Retained.Deployment ||
