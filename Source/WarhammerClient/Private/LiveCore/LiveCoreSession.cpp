@@ -27299,30 +27299,40 @@ FString FLiveCoreState::PlayerHeader() const
         Exact(BattleTurn->ActorId, TEXT("player-a")) ? TEXT("A") : TEXT("B"));
 }
 
-static const TCHAR* OpeningUnitLabel496(const FString& Unit)
+static FString OpeningUnitLabel496(const FLiveCoreState& View, const FString& Unit)
 {
     using namespace LiveCoreProtocol::Opening495;
     if (Exact(Unit, Deep)) { return TEXT("Deep Strike"); }
     if (Exact(Unit, Squad)) { return TEXT("Scouts"); }
-    return Exact(Unit, Vehicle) ? TEXT("Vehicle") : TEXT("");
+    if (Exact(Unit, Vehicle)) { return TEXT("Vehicle"); }
+    // OwnerUnit496 verified the rules identity. A placed model can supply
+    // a readable name, but reserve units need not have a placed row.
+    const auto* Model = View.Models.FindByPredicate([&](const FLiveCoreModel& Row)
+    {
+        return Exact(Row.OwnerPlayerId, View.ViewerPlayerId) && Exact(Row.PlacedUnitId, Unit) &&
+            !Row.PlacedUnitName.IsEmpty() && !Exact(Row.PlacedUnitName, Unit);
+    });
+    return Model ? FString::Printf(TEXT("%s (%s)"), *Model->PlacedUnitName, *Unit) : Unit;
 }
 
-static bool PrivateHand496(const FLiveCoreState& View)
+static const FLiveCoreHand496* PrivateHand496(const FLiveCoreState& View)
 {
-    return View.Setup496 && View.bHasSession && !View.bBusy && !View.bUnknown &&
-        !View.bHandoffPending && !View.bCanReconcile && Exact(View.Setup496->Viewer, View.ViewerPlayerId) &&
-        Exact(View.OpeningTacticalOwner, View.ViewerPlayerId) &&
-        View.Setup496->Revision == View.ProjectionRevision && View.ProjectionRevision == View.SessionRevision;
+    if (!View.Setup496 || !View.bHasSession || View.bBusy || View.bUnknown || View.bHandoffPending || View.bCanReconcile ||
+        !Exact(View.Setup496->Viewer, View.ViewerPlayerId) || !Exact(View.OpeningTacticalOwner, View.ViewerPlayerId) ||
+        View.Setup496->Revision != View.ProjectionRevision || View.ProjectionRevision != View.SessionRevision) { return nullptr; }
+    if (Exact(View.ViewerPlayerId, TEXT("player-a"))) { return View.Setup496.Get(); }
+    return View.Setup496->FollowingHand ? &View.Setup496->FollowingHand.GetValue() : nullptr;
 }
 
 FString FLiveCoreState::BeaconUnit496() const
 {
-    return PrivateHand496(*this) && Exact(ViewerPlayerId, TEXT("player-a")) && Setup496->DrawSources.Contains(TEXT("beacon")) ? Setup496->BeaconUnit : FString();
+    const auto* Hand = PrivateHand496(*this);
+    return Hand && Hand->DrawSources.Contains(TEXT("beacon")) ? Hand->BeaconUnit : FString();
 }
 
 // The mission is pinned to Layout 3. Only shorten labels after validating
 // the entire marker and option. Unit IDs themselves contain colons.
-static FString GuardLabel496(const FString& Choice, bool bSummary)
+static FString GuardLabel496(const FLiveCoreState& View, const FString& Choice, bool bSummary)
 {
     FString Rest = Choice;
     const bool bSkip = Rest.RemoveFromStart(TEXT("skip:"), ESearchCase::CaseSensitive);
@@ -27331,8 +27341,8 @@ static FString GuardLabel496(const FString& Choice, bool bSummary)
     if (bSkip) { return bSummary ? TEXT("\n") + Rest + TEXT(": Skip") : TEXT("Skip ") + Rest; }
     FString Marker, Unit;
     if (!Rest.Split(TEXT(":"), &Marker, &Unit)) { return {}; }
-    const auto* Name = OpeningUnitLabel496(Unit);
-    if (!*Name) { return {}; }
+    const auto Name = OpeningUnitLabel496(View, Unit);
+    if (Name.IsEmpty()) { return {}; }
     return bSummary ? TEXT("\n") + Marker + TEXT(": ") + Name : TEXT("Guard ") + Marker + TEXT(" with ") + Name;
 }
 
@@ -27351,7 +27361,8 @@ FString FLiveCoreState::OpeningTacticalSummary() const
     }
     if (!Exact(Setup496->Viewer, ViewerPlayerId)) { return {}; }
     FString Summary;
-    const auto Append = [&](const TCHAR* Owner, const FLiveCoreHand496& Hand, bool bPrivate)
+    const auto* Private = PrivateHand496(*this);
+    const auto Append = [&](const TCHAR* Owner, const FLiveCoreHand496& Hand)
     {
         if (!Hand.HasCards()) { return; }
         if (!Summary.IsEmpty()) { Summary += TEXT("\n\n"); }
@@ -27363,27 +27374,27 @@ FString FLiveCoreState::OpeningTacticalSummary() const
             Summary += Hand.DiscardedSources.Contains(TEXT("a-tempting-target")) ? TEXT("\nPrevious target: ") : TEXT("\nTarget: ");
             Summary += Hand.TargetObjective;
         }
-        if (!bPrivate) { return; }
+        if (&Hand != Private) { return; }
         if (!Hand.BeaconUnit.IsEmpty())
         {
             Summary += Hand.DiscardedSources.Contains(TEXT("beacon")) ? TEXT("\nPrevious Beacon: ") : TEXT("\nBeacon: ");
-            Summary += OpeningUnitLabel496(Hand.BeaconUnit);
+            Summary += OpeningUnitLabel496(*this, Hand.BeaconUnit);
         }
         if (!Hand.GuardChoices.IsEmpty())
         {
             Summary += Hand.DiscardedSources.Contains(TEXT("burden-of-trust")) ?
                 FString(TEXT("\nPrevious guards")) : FString::Printf(TEXT("\nGuards: %d"), Hand.GuardChoices.Num());
-            for (const auto& Choice : Hand.GuardChoices) { Summary += GuardLabel496(Choice, true); }
+            for (const auto& Choice : Hand.GuardChoices) { Summary += GuardLabel496(*this, Choice, true); }
         }
     };
-    Append(TEXT("A"), *Setup496, PrivateHand496(*this) && Exact(ViewerPlayerId, TEXT("player-a")));
+    Append(TEXT("A"), *Setup496);
     if (!Summary.IsEmpty())
     {
         for (const auto& Entry : Setup496->PaymentHistory) { Summary += TEXT("\n") + Entry; }
     }
     if (Setup496->FollowingHand)
     {
-        Append(TEXT("B"), *Setup496->FollowingHand, PrivateHand496(*this) && Exact(ViewerPlayerId, TEXT("player-b")));
+        Append(TEXT("B"), *Setup496->FollowingHand);
     }
     return Summary;
 }
@@ -27404,8 +27415,8 @@ FString FLiveCoreState::OpeningScoutShockSummary() const
 #if WITH_DEV_AUTOMATION_TESTS
 TArray<FString> FLiveCoreState::GuardChoices496() const
 {
-    return PrivateHand496(*this) && Exact(ViewerPlayerId, TEXT("player-a")) && Setup496->DrawSources.Contains(TEXT("burden-of-trust")) ?
-        Setup496->GuardChoices : TArray<FString>();
+    const auto* Hand = PrivateHand496(*this);
+    return Hand && Hand->DrawSources.Contains(TEXT("burden-of-trust")) ? Hand->GuardChoices : TArray<FString>();
 }
 
 #endif
@@ -28517,12 +28528,12 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
         if (Setup496 && Exact(RequestType, Beacon))
         {
             if (!Setup496->CanChooseBeacon() || !Row.Id.StartsWith(TEXT("beacon:"), ESearchCase::CaseSensitive)) { return {}; }
-            const auto* Unit = OpeningUnitLabel496(Row.Id.RightChop(FCString::Strlen(TEXT("beacon:"))));
-            return *Unit ? FString(TEXT("Beacon ")) + Unit : FString();
+            const auto Unit = OpeningUnitLabel496(*this, Row.Id.RightChop(FCString::Strlen(TEXT("beacon:"))));
+            return Unit.IsEmpty() ? FString() : FString(TEXT("Beacon ")) + Unit;
         }
         if (Setup496 && Exact(RequestType, Guard))
         {
-            return Setup496->CanChooseGuard() ? GuardLabel496(Row.Id, false) : FString();
+            return Setup496->CanChooseGuard() ? GuardLabel496(*this, Row.Id, false) : FString();
         }
         if (Exact(RequestType, Beacon) || Exact(RequestType, Guard))
         {

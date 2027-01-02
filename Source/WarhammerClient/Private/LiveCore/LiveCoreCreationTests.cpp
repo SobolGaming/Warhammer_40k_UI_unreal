@@ -3066,12 +3066,16 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
 
     // The same title can belong to both players. Keep each owner's public rows
     // and use only this viewer's aliases and private selection payloads.
-    const auto BothHands = [&](FSetupSnapshot View)
+    const auto BothHands = [&](FSetupSnapshot View, bool bResolvedBeacon = false)
     {
         const auto Previous = WithCards(View);
         View.Pair = {};
         View.Discarded = {};
-        View.Carrier = nullptr;
+        View.Carrier = bResolvedBeacon ? BetaScouts : nullptr;
+        if (bResolvedBeacon)
+        {
+            View.Pair = {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")}, {TEXT("beacon"), TEXT("Beacon"), true}};
+        }
         const TCHAR Source = View.bB ? TEXT('8') : TEXT('9');
         View.References = {Source, Source, 0};
         return DrawView(Test, Control, View.Follow, View.bB, EDrawOwner::B, true, &View, &Previous);
@@ -3126,9 +3130,26 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         Access::Respond(Larger.Get(), 200, MaskedHeader) && Access::Respond(Larger.Get(), 200, MaskedView) &&
         ResultVisible(Masked) && Access::UsesPlayerACredential(Larger.Get()) && !List.bLastCommandHasOutcome)) { return false; }
     Larger->SubmitOption(TEXT("draw"), Confirm);
-    return Test.TestTrue(TEXT("Command / A cannot replay B's retired confirmation"),
+    if (!Test.TestTrue(TEXT("Command / A cannot replay B's retired confirmation"),
         ResultVisible(Masked) && Access::PendingBody(Larger.Get()).IsEmpty() &&
-        !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }));
+        !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }))) { return false; }
+
+    // Reopen with a carrier for each player. The shared title cannot
+    // associate either private selection with the other owner's hand.
+    auto Return = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Return.Get(), Attempts);
+    const auto& Resumed = Return->GetState();
+    Return->OpenExistingSession(Endpoint, Control.Id, Owner.Viewer());
+    if (!Test.TestTrue(TEXT("Command / B can identify the resolved Beacon carrier on reopen"),
+        Access::Respond(Return.Get(), 200, Delivery(Control, Owner)) &&
+        Access::Respond(Return.Get(), 200, BothHands(Owner, true)) && CommandView(Resumed, Owner) &&
+        Resumed.BeaconUnit496() == BetaScouts && Resumed.OpeningTacticalSummary().Contains(BetaScouts) &&
+        Return->BeginPlayerHandoff() && DisplayClearedForHandoff(Resumed))) { return false; }
+    Return->ContinuePlayerHandoff();
+    return Test.TestTrue(TEXT("Command / A sees only A's carrier after handoff"),
+        Access::Respond(Return.Get(), 200, MaskedHeader) && Access::Respond(Return.Get(), 200, BothHands(Masked, true)) &&
+        CommandView(Resumed, Masked) && Resumed.BeaconUnit496() == MoveScouts &&
+        !Resumed.OpeningTacticalSummary().Contains(BetaScouts));
 }
 
 // A journal confirms the submitted answer. An external payment may
