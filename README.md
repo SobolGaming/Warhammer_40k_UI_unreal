@@ -12,7 +12,9 @@ For either path action, set a destination in inches and facing for each model. U
 
 To leave a unit in reserve, select the unit and choose **Remain Stationary** if Core offers it. If [Fire Overwatch](docs/plans/unreal-migration-plan.md#p2-exit--from-movement-to-the-first-shooting-choice-on-496) interrupts Movement, hand off to the indicated player. **Decline Fire Overwatch** passes the opportunity immediately without spending CP. This preview only supports declining. Refresh and hand off as prompted.
 
-In [Shooting](docs/plans/unreal-migration-plan.md#p2-shooter--choose-a-shooter-and-shooting-type-on-496), inspect the available units and choose **Submit now** for the one you want. Choose a shooting type when offered. **End Shooting** immediately skips the units listed on that button. Core can finish Shooting without attacks. The following Player B Command draw is read-only in this preview. Weapon declarations are still pending.
+In [Shooting](docs/plans/unreal-migration-plan.md#p2-shooter--choose-a-shooter-and-shooting-type-on-496), inspect the available units and choose **Submit now** for the one you want. Choose a shooting type when offered. **End Shooting** immediately skips the units listed on that button. Core can finish Shooting without attacks. Weapon declarations are still pending.
+
+When Core asks B to [draw Tactical missions](docs/plans/unreal-migration-plan.md#p2-drawb--answer-the-following-tactical-draw-on-496), hand off to B. Check the count on the draw button and choose **Submit now** once. Open **Session** to review both players’ disclosed missions. A can read public titles while B’s private prompt stays hidden. The next decision is read-only.
 
 On 49.6.0 the acting player can choose a Tactical mission to replace or decline when offered. New Orders shows the base CP cost. Check the returned balance and card history for the outcome. Core can advance directly to Movement. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.
 
