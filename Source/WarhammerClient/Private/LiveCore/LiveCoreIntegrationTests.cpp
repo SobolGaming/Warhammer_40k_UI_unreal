@@ -585,7 +585,7 @@ enum class EDeploymentView
 {
     None, SelectB, PlacementB, SelectA, PlacementA, RedeployA, RedeployB, PrebattleA, PrebattleB, Movement, DrawA, DrawnMovement,
     CardAction, CardActionB, MovementPathA, FireOverwatch, Shooting, DrawB, FollowingDrawResult,
-    FollowingMovement, FollowingReaction, FollowingShooting, LaterReaction
+    FollowingMovement, FollowingReaction, FollowingShooting, LaterReaction, LaterShooting
 };
 constexpr TCHAR FinishRedeployment[] = TEXT("complete_redeploys");
 constexpr TCHAR FinishPrebattle[] = TEXT("complete_prebattle_actions");
@@ -599,8 +599,7 @@ constexpr TCHAR Normal496[] = TEXT("normal_move");
 constexpr TCHAR Advance496[] = TEXT("advance");
 constexpr TCHAR ShootUnit496[] = TEXT("select_shooting_unit");
 constexpr TCHAR ShootType496[] = TEXT("select_shooting_type");
-constexpr TCHAR ShootScouts496[] = TEXT("army-alpha:scout-redeploy-unit");
-constexpr TCHAR ShootVehicle496[] = TEXT("army-alpha:strategic-reserve-unit");
+constexpr TCHAR NormalShot496[] = TEXT("normal");
 constexpr TCHAR EndShooting496[] = TEXT("complete_shooting_phase");
 
 // Compare only the public kind across the two deliveries. An opaque prompt
@@ -724,8 +723,8 @@ static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, bool bB, bool bTa
             TEXT("Player B has a private decision. Read only."));
 }
 
-// Retain each actor's own request identities. A refresh or a fresh client
-// must receive the same options in the same order, with a new button binding.
+// Retain each actor's own request identities. Check unit choices by exact ID
+// even if their presentation or order changes after a fresh read.
 struct FFiniteRequests496
 {
     TArray<FString> Requests, Options, Buttons;
@@ -738,7 +737,7 @@ struct FFiniteRequests496
             !View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive)) { return false; }
         if (bNew)
         {
-            if (Requests.Contains(View.RequestId)) { return false; }
+            if (Requests.ContainsByPredicate([&](const auto& Id) { return Same(Id, View.RequestId); })) { return false; }
             Requests.Add(View.RequestId);
             Type = View.RequestType;
             Options.Reset();
@@ -746,22 +745,24 @@ struct FFiniteRequests496
         }
         else if (Requests.IsEmpty() || !Same(Requests.Last(), View.RequestId) || !Same(Type, View.RequestType) ||
             Options.Num() != View.Options.Num()) { return false; }
+        const bool bUnits = Same(Type, MoveUnit496) || Same(Type, ShootUnit496) || Same(Type, ShootType496);
+        TArray<FString> Current;
         for (int32 Index = 0; Index < View.Options.Num(); ++Index)
         {
             const auto& Row = View.Options[Index];
             const bool bEnabled = !Same(Type, MoveAction496) || Same(Row.Id, Stationary496) ||
                 Same(Row.Id, Normal496) || Same(Row.Id, Advance496);
+            const auto MatchesId = [&](const auto& Id) { return Same(Id, Row.Id); };
             if (Row.Id.IsEmpty() || Row.Label.IsEmpty() || Row.bAvailable != bEnabled ||
                 View.HasAvailableOption(Row.Id) != bEnabled || Row.ReserveFigures ||
-                (bNew ? Options.Contains(Row.Id) : !Same(Options[Index], Row.Id))) { return false; }
+                Current.ContainsByPredicate(MatchesId) ||
+                (!bNew && (bUnits ? !Options.ContainsByPredicate(MatchesId) : !Same(Options[Index], Row.Id)))) { return false; }
             const FString Button = View.FiniteOptionLabel(Index);
-            if (Button.IsEmpty() || (!bNew && !Same(Buttons[Index], Button))) { return false; }
-            if (bNew)
-            {
-                Options.Add(Row.Id);
-                Buttons.Add(Button);
-            }
+            if (Button.IsEmpty() || (!bNew && !bUnits && !Same(Buttons[Index], Button))) { return false; }
+            Current.Add(Row.Id);
+            if (bNew && !bUnits) { Buttons.Add(Button); }
         }
+        if (bNew) { Options = MoveTemp(Current); }
         return true;
     }
 };
@@ -934,11 +935,13 @@ bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
         Deployment == EDeploymentView::Movement || Deployment == EDeploymentView::DrawnMovement;
     const bool bResponding = bPlayerB ? Deployment == EDeploymentView::FireOverwatch || Deployment == EDeploymentView::LaterReaction :
         Deployment == EDeploymentView::FollowingReaction;
-    const bool bShooting = Deployment == (bPlayerB ? EDeploymentView::FollowingShooting : EDeploymentView::Shooting);
+    const bool bShooting = bPlayerB ? Deployment == EDeploymentView::FollowingShooting :
+        Deployment == EDeploymentView::Shooting || Deployment == EDeploymentView::LaterShooting;
     const bool bDrawn = Deployment == EDeploymentView::DrawnMovement || Deployment == EDeploymentView::CardAction ||
         Deployment == EDeploymentView::CardActionB || Deployment == EDeploymentView::FollowingDrawResult ||
         Deployment == EDeploymentView::FollowingMovement || Deployment == EDeploymentView::FollowingReaction ||
-        Deployment == EDeploymentView::FollowingShooting || Deployment == EDeploymentView::LaterReaction;
+        Deployment == EDeploymentView::FollowingShooting || Deployment == EDeploymentView::LaterReaction ||
+        Deployment == EDeploymentView::LaterShooting;
     const bool bCardAction = bPlayerB ? Deployment == EDeploymentView::CardActionB : Deployment == EDeploymentView::CardAction;
     if (!View.Setup496 || !StandardTerrain(View) || !View.bHasSession || View.bHandoffPending ||
         View.LastHttpStatus != 200 || View.bCanReconcile ||
@@ -1082,7 +1085,8 @@ bool AlphaRows(const FLiveCoreState& View, bool bExpectDeep, bool bExpectVehicle
 // Fire Overwatch. A chooses the Scouts, then ends Shooting on the refreshed
 // list. B draws, follows the issued choices and holds the Scouts. After any
 // issued decline, use B's End Shooting. Follow the next Movement offers,
-// holding each unit if offered, and check the next request on both views (1).
+// prefer a deployed shooter and Normal, then inspect the next interaction
+// on both views (1). No mission opportunity or further draw is answered.
 // Tactical A follows the choices to Movement (2).
 struct FReserveRoute
 {
@@ -1108,13 +1112,14 @@ struct FReserveRoute
         FollowingTargetA, RefreshReceiptA, ReturnOwnerB, RefreshOwnerB,
         ReturnMoveB, SelectedMoveB, StationaryB, ReactionA, RefreshReactionA, DeclinedA,
         LaterResultB, RefreshLaterResultB, LaterA, RefreshLaterA, LaterMoveA, RefreshLaterMoveA,
-        LaterReactionB, RefreshLaterReactionB, InspectLaterB, RefreshInspectLaterB
+        LaterReactionB, RefreshLaterReactionB, InspectLaterB, RefreshInspectLaterB,
+        ReturnLaterShooterA, LaterShotA, RefreshLaterShotA
     };
     EStep Step = EStep::Start;
     int32 Posts = 0, Metadata = 0, Projections = 0;
     int64 Before = -1, WaitingRevision = -1, BoardRevisionA = -1, BoardRevisionB = -1;
     FString PreviousRequest, PreviousChoice, AlphaChoiceRequest;
-    TSharedPtr<const FLiveCoreOpeningOffer> PreviousOffer, FirstShooters, FirstMove, FirstAction;
+    TSharedPtr<const FLiveCoreOpeningOffer> PreviousOffer, FirstShooters, FirstShotType, FirstMove, FirstAction;
     TSharedPtr<const FLiveCoreDeclineOffer> PreviousDecline, FirstReaction;
     // Retain each review as an independent expectation for both public boards.
     FDeploymentDraft Beta, Alpha, MovementPath;
@@ -1123,8 +1128,8 @@ struct FReserveRoute
     int32 DrawCount = 0;
     TArray<FString> DrawnTitles;
     FString FollowingSummary, FollowingPhase, FollowingTitle, FollowingDetail;
-    TArray<FString> LaterUnitLabels;
-    int32 LaterMovement = 0, LaterReaction = 0;
+    FString SelectedShooter;
+    int32 LaterMovement = 0, LaterReaction = 0, LaterShooting = 0;
     FFiniteRequests496 CardRequestsA, CardRequestsB, TurnRequestsA, TurnRequestsB;
     TArray<FSelection496> GuardAnswers;
     ECardView PublicCardView = ECardView::Unknown;
@@ -1305,6 +1310,57 @@ struct FReserveRoute
         return true;
     }
 
+    // Join each issued unit to the original submitted placement and the current
+    // inspector by owner, unit and physical model IDs. OnBoard checks the poses,
+    // including accepted movement. An unplaced unit must never focus a model.
+    bool UnitRows(const FLiveCoreState& View, int32 Completion = INDEX_NONE) const
+    {
+        using LiveCoreFormations495Integration::Same;
+        using namespace Warhammer::LiveCore;
+        const auto Roster = PlacedUnitRows(View);
+        for (int32 Index = 0; Index < View.Options.Num(); ++Index)
+        {
+            if (Index == Completion) { continue; }
+            const auto& Row = View.Options[Index];
+            if (!Row.OfferedUnit || Row.OfferedUnit->ModelIds.IsEmpty() ||
+                (Completion == INDEX_NONE && !Same(View.FiniteOptionLabel(Index), Row.Label))) { return false; }
+            const auto& Unit = *Row.OfferedUnit;
+            const auto Matches = [&](const FDeploymentDraft& Draft)
+            {
+                return Draft.Offer && Same(Draft.Offer->PlayerId, View.ViewerPlayerId) &&
+                    Same(Draft.Offer->UnitId, Row.Id);
+            };
+            const auto* Review = Matches(Beta) ? &Beta : PlacedAlpha.FindByPredicate(Matches);
+            const auto* Placed = Roster.FindByPredicate([&](const auto& Item)
+            { return Same(Item.OwnerPlayerId, View.ViewerPlayerId) && Same(Item.UnitId, Row.Id); });
+            const auto Members = FocusMembers(View, Index);
+            if (Unit.Location != ELiveCoreUnitLocation::Battlefield)
+            {
+                if (Completion != INDEX_NONE || Review || Placed || !Members.IsEmpty() ||
+                    Unit.ModelIds.ContainsByPredicate([&](const auto& Id)
+                    { return View.Models.ContainsByPredicate([&](const auto& Model) { return Same(Model.Id, Id); }); }))
+                { return false; }
+                continue;
+            }
+            if (!Review || !Placed || Placed->Label.IsEmpty() || Review->Poses.Num() != Unit.ModelIds.Num() ||
+                Placed->ModelIds.Num() != Unit.ModelIds.Num() || Members.Num() != Unit.ModelIds.Num() ||
+                !Members.Contains(InspectPlacedUnit(View, *Placed, INDEX_NONE))) { return false; }
+            for (const auto& Pose : Review->Poses)
+            {
+                const auto IsMember = [&](const auto& Id) { return Same(Id, Pose.ModelId); };
+                if (!Unit.ModelIds.ContainsByPredicate(IsMember) || !Placed->ModelIds.ContainsByPredicate(IsMember))
+                { return false; }
+            }
+            for (int32 Model = 0; Model < View.Models.Num(); ++Model)
+            {
+                const bool bMember = Same(View.Models[Model].OwnerPlayerId, View.ViewerPlayerId) &&
+                    Same(View.Models[Model].PlacedUnitId, Row.Id);
+                if (Members.Contains(Model) != bMember || (FocusForModel(View, Model) == Index) != bMember) { return false; }
+            }
+        }
+        return true;
+    }
+
     bool MovementRows(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, bool bB, bool bFollowing, bool bLater)
     {
         using namespace LiveCoreFormations495Integration;
@@ -1330,108 +1386,96 @@ struct FReserveRoute
             (bLater && !Same(View.PlayerHeader(), TEXT("PLAYER A   /   R2   /   TURN A   /   ACT A"))) ||
             !Issued.Matches(View, bNew)) { return false; }
         if (Same(View.RequestType, MoveAction496)) { return bFollowing || bLater ? bSelected : TurnPosts != 0; }
-        if (!Same(View.RequestType, MoveUnit496) || bSelected) { return false; }
-        for (const auto& Row : View.Options)
-        {
-            if (!Row.OfferedUnit || Row.OfferedUnit->ModelIds.IsEmpty()) { return false; }
-            if (bLater && bNew && Row.OfferedUnit->Location == ELiveCoreUnitLocation::Battlefield)
-            {
-                LaterUnitLabels.AddUnique(Row.Label.Contains(Row.Id, ESearchCase::CaseSensitive) ?
-                    Row.Label : Row.Label + TEXT("   /   ") + Row.Id);
-            }
-            for (const auto& Id : Row.OfferedUnit->ModelIds)
-            {
-                const auto* Model = View.Models.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Id); });
-                if ((Model != nullptr) != (Row.OfferedUnit->Location == ELiveCoreUnitLocation::Battlefield) ||
-                    (Model && (!Same(Model->PlacedUnitId, Row.Id) || !Same(Model->OwnerPlayerId, View.ViewerPlayerId))))
-                { return false; }
-            }
-        }
-        return true;
+        return Same(View.RequestType, MoveUnit496) && !bSelected && UnitRows(View);
     }
 
-    bool ShootingRows(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, bool bType, bool bB)
+    bool ShootingRows(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, bool bB, bool bLater)
     {
         using namespace LiveCoreFormations495Integration;
-        using Warhammer::LiveCore::FocusForModel;
         using Warhammer::LiveCore::FocusMembers;
-        const bool bRemaining = Step == EStep::RemainingShooterA;
+        const bool bType = Same(View.RequestType, ShootType496);
         auto& Issued = bB ? TurnRequestsB : TurnRequestsA;
-        const bool bNew = bB ? !Same(Issued.Type, ShootUnit496) :
-            Step == EStep::ShootingA || Step == EStep::ShotTypeA || bRemaining;
+        const bool bNew = bLater ? Step == EStep::LaterA || Step == EStep::LaterMoveA || Step == EStep::LaterShotA :
+            bB ? !Same(Issued.Type, ShootUnit496) :
+            Step == EStep::ShootingA || Step == EStep::ShotTypeA || Step == EStep::RemainingShooterA;
+        const TCHAR* Player = bB ? TEXT("B") : TEXT("A");
         if (!View.FixedShootingOffer || View.OpeningButtonOffer() != View.FixedShootingOffer ||
             View.FixedShootingOffer == PreviousOffer || !Issued.Matches(View, bNew) ||
-            !Same(View.PlayerHeader(), bB ? TEXT("PLAYER B   /   R1   /   TURN B   /   ACT B") :
-                TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A")) ||
-            !Same(View.RequestType, bType ? ShootType496 : ShootUnit496) ||
+            !Same(View.PlayerHeader(), FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
+                Player, bLater ? 2 : 1, Player, Player)) ||
+            (!bType && !Same(View.RequestType, ShootUnit496)) ||
             !Same(Prompt.Title, bType ? TEXT("Choose a shooting type") : TEXT("Choose a shooting unit")) ||
             !Prompt.Detail || !*Prompt.Detail) { return false; }
         if (bType)
         {
-            const int32 NormalIndex = View.Options.IndexOfByPredicate([](const auto& Row) { return Same(Row.Id, TEXT("normal")); });
-            return NormalIndex != INDEX_NONE && !View.Options[NormalIndex].OfferedUnit &&
-                View.Options[NormalIndex].SkippedShootingUnitIds.IsEmpty() && FocusMembers(View, NormalIndex).IsEmpty() &&
-                View.FiniteOptionLabel(NormalIndex).Contains(TEXT("Normal Shooting"), ESearchCase::CaseSensitive);
+            if (!Same(Prompt.Detail, SelectedShooter)) { return false; }
+            for (int32 Index = 0; Index < View.Options.Num(); ++Index)
+            {
+                const auto& Row = View.Options[Index];
+                if (Row.OfferedUnit || Row.bShowShootingUnitId || !Row.SkippedShootingUnitIds.IsEmpty() ||
+                    !FocusMembers(View, Index).IsEmpty() || !Same(View.FiniteOptionLabel(Index), Row.Label)) { return false; }
+            }
+            return true;
         }
 
         // Compare each live board preview, then check the completion against the
         // current rows. Its ID recurs even though its skipped units have changed.
         const int32 End = View.Options.IndexOfByPredicate([](const auto& Row) { return Same(Row.Id, EndShooting496); });
-        if (End == INDEX_NONE || View.Options[End].OfferedUnit || !FocusMembers(View, End).IsEmpty() ||
-            (bB ? !Beta.Offer || !View.HasAvailableOption(Beta.Offer->UnitId) :
-                !View.HasAvailableOption(ShootVehicle496) || View.HasAvailableOption(ShootScouts496) == bRemaining)) { return false; }
+        if (End == INDEX_NONE || View.Options[End].OfferedUnit || View.Options[End].bShowShootingUnitId ||
+            !FocusMembers(View, End).IsEmpty() || !UnitRows(View, End)) { return false; }
         const auto& Skipped = View.Options[End].SkippedShootingUnitIds;
-        int32 Listed = 0;
         for (int32 Index = 0; Index < View.Options.Num(); ++Index)
         {
             if (Index == End) { continue; }
             const auto& Row = View.Options[Index];
-            const auto Members = FocusMembers(View, Index);
-            if (!Skipped.IsValidIndex(Listed) || !Same(Skipped[Listed++], Row.Id) || !Row.SkippedShootingUnitIds.IsEmpty() ||
-                !Row.OfferedUnit || Row.OfferedUnit->Location != ELiveCoreUnitLocation::Battlefield ||
-                !Row.bShowShootingUnitId || !Same(View.FiniteOptionLabel(Index), Row.Label + TEXT("\n") + Row.Id) ||
-                Members.IsEmpty() || Members.Num() != Row.OfferedUnit->ModelIds.Num()) { return false; }
-            for (int32 Model = 0; Model < View.Models.Num(); ++Model)
-            {
-                const bool bMember = Same(View.Models[Model].OwnerPlayerId, View.ViewerPlayerId) &&
-                    Same(View.Models[Model].PlacedUnitId, Row.Id);
-                if (Members.Contains(Model) != bMember || (FocusForModel(View, Model) == Index) != bMember) { return false; }
-            }
+            if (!Skipped.ContainsByPredicate([&](const auto& Id) { return Same(Id, Row.Id); }) ||
+                !Row.SkippedShootingUnitIds.IsEmpty() || !Row.bShowShootingUnitId ||
+                !Same(View.FiniteOptionLabel(Index), Row.Label + TEXT("\n") + Row.Id)) { return false; }
         }
-        return Listed == Skipped.Num() && Listed == (bB || bRemaining ? 1 : 2) &&
+        const int32 Listed = View.Options.Num() - 1;
+        return Listed == Skipped.Num() &&
             Same(View.FiniteOptionLabel(End), FString::Printf(TEXT("End Shooting and skip %d unit%s\n%s"),
                 Listed, Listed == 1 ? TEXT("") : TEXT("s"), *FString::Join(Skipped, TEXT("\n"))));
     }
 
-    // The live route prefers Scouts, then other placed units, then reserves.
+    // The live route prefers the deployed infantry, then other placed units, then reserves.
     // Each selection is the current row's ID, even if Core reorders the list.
-    static FString LaterChoice(const FLiveCoreState& View)
+    static FString PreferredChoice(const FLiveCoreState& View)
     {
         using LiveCoreFormations495Integration::Same;
         if (Same(View.RequestType, MoveAction496))
         { return View.HasAvailableOption(Stationary496) ? FString(Stationary496) : FString(); }
-        const FLiveCoreOption* Unit = nullptr;
+        const bool bType = Same(View.RequestType, ShootType496);
+        const FLiveCoreOption* Best = nullptr;
+        bool bPlaced = false;
         for (const auto& Row : View.Options)
         {
-            if (!Row.bAvailable || !Row.OfferedUnit) { continue; }
-            if (Same(Row.Id, ShootScouts496)) { return Row.Id; }
-            if (!Unit || Row.OfferedUnit->Location == ELiveCoreUnitLocation::Battlefield) { Unit = &Row; }
+            if (!Row.bAvailable || (!bType && !Row.OfferedUnit)) { continue; }
+            if (bType ? Same(Row.Id, NormalShot496) : Same(TEXT("deploy:") + Row.Id, AlphaScouts.Id)) { return Row.Id; }
+            const bool bOnBoard = Row.OfferedUnit && Row.OfferedUnit->Location == ELiveCoreUnitLocation::Battlefield;
+            if (!Best || (bOnBoard != bPlaced ? bOnBoard : Row.Id.Compare(Best->Id, ESearchCase::CaseSensitive) < 0))
+            {
+                Best = &Row;
+                bPlaced = bOnBoard;
+            }
         }
-        return Unit ? Unit->Id : FString();
+        return Best ? Best->Id : FString();
     }
 
-    bool LaterStop(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, bool bB)
+    bool LaterStop(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, bool bB) const
     {
         using namespace LiveCoreFormations495Integration;
         const bool bShooting = Same(View.Phase, TEXT("battle / shooting"));
-        if ((!bShooting && !Same(View.Phase, TEXT("battle / command"))) ||
+        if (bShooting != bMissionOpportunity || (!bShooting && !Same(View.Phase, TEXT("battle / command"))) ||
             !Same(Prompt.Title, bShooting ? TEXT("Shooting") : TEXT("Command")) || !Prompt.Detail ||
             !Same(View.PlayerHeader(), bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) ||
             View.DecisionPresentation != ELiveCoreDecisionPresentation::PrebattleComplete || !NoChoice(View) ||
             View.OpeningButtonOffer() || View.BattleTurn) { return false; }
         FString Detail(Prompt.Detail);
-        if (!Detail.RemoveFromStart(TEXT("Round 2   /   Player A   /   Read only"), ESearchCase::CaseSensitive)) { return false; }
-        if (bB) { return Detail.IsEmpty(); }
+        const bool bDrawB = !bShooting && LaterShooting > 0;
+        if (!Detail.RemoveFromStart(bDrawB ? TEXT("Round 2   /   Player B   /   Read only") :
+            TEXT("Round 2   /   Player A   /   Read only"), ESearchCase::CaseSensitive)) { return false; }
+        if (bB != bDrawB) { return Detail.IsEmpty(); }
         if (!Detail.RemoveFromStart(TEXT("\n"), ESearchCase::CaseSensitive) || Detail.IsEmpty()) { return false; }
         if (!bShooting)
         {
@@ -1440,29 +1484,14 @@ struct FReserveRoute
             const int32 Count = FCString::Atoi(*Detail);
             return Count > 0 && Same(Detail, FString::FromInt(Count));
         }
-        // Verify the displayed identities independently of eligibility and order.
-        TArray<FString> Lines;
-        Detail.ParseIntoArray(Lines, TEXT("\n"), false);
-        bMissionOpportunity = Lines.ContainsByPredicate([](const auto& Line)
-            { return Same(Line, TEXT("Continue to shooting   /   continue_to_shooting")); });
-        if (bMissionOpportunity)
-        {
-            return Lines.Num() > 1 && View.Models.ContainsByPredicate([&](const auto& Model)
+        // Unsupported mission actions are inspection text only. Check their
+        // displayed IDs separately from finite options and never submit one.
+        return Detail.Contains(TEXT("continue_to_shooting"), ESearchCase::CaseSensitive) &&
+            PlacedAlpha.ContainsByPredicate([&](const auto& Review)
             {
-                return Same(Model.OwnerPlayerId, View.ViewerPlayerId) && !Model.PlacedUnitId.IsEmpty() &&
-                    Detail.Contains(Model.PlacedUnitId, ESearchCase::CaseSensitive);
+                return Review.Offer && Same(Review.Offer->PlayerId, View.ViewerPlayerId) &&
+                    Detail.Contains(TEXT(":") + Review.Offer->UnitId + TEXT(":"), ESearchCase::CaseSensitive);
             });
-        }
-        auto Known = LaterUnitLabels;
-        const FString Finish = TEXT("Complete Shooting Phase   /   complete_shooting_phase");
-        Known.Add(Finish);
-        for (const auto& Line : Lines)
-        {
-            const int32 Index = Known.IndexOfByPredicate([&](const auto& Label) { return Same(Label, Line); });
-            if (Index == INDEX_NONE) { return false; }
-            Known.RemoveAtSwap(Index);
-        }
-        return Lines.Num() > 1 && !Known.Contains(Finish);
     }
 
     bool Advance(FAutomationTestBase& Test, TSharedPtr<FLiveCoreSession>& Client, FRequests& Network,
@@ -1561,10 +1590,12 @@ struct FReserveRoute
             if (bTurn) { ++TurnPosts; }
             if (Next == EStep::SelectedMoveA) { FirstMove = PreviousOffer; }
             if (Next == EStep::StationaryA) { FirstAction = PreviousOffer; }
+            if (Same(View.RequestType, ShootUnit496) && Row->OfferedUnit) { SelectedShooter = Choice; }
             if (Next == EStep::LaterMoveA) { ++LaterMovement; }
+            if (Next == EStep::LaterShotA) { ++LaterShooting; }
             const bool bTurnB = Next == EStep::SelectedMoveB || Next == EStep::StationaryB || Next == EStep::LaterResultB;
             const bool bFollowing = Next == EStep::FollowingDrawB || Next == EStep::FollowingTargetA ||
-                bTurnB || Next == EStep::LaterMoveA;
+                bTurnB || Next == EStep::LaterMoveA || Next == EStep::LaterShotA;
             if (bFollowing) { FollowingAccepted = View.AcceptedActionCount + 1; }
             Client->SubmitOption(Choice, PreviousOffer);
             if (bTurn || Next == EStep::DrawnA || Next == EStep::TargetedB || bFollowing)
@@ -1655,12 +1686,13 @@ struct FReserveRoute
         const bool bLaterB = bLaterReaction || Step == EStep::LaterResultB || Step == EStep::RefreshLaterResultB ||
             Step == EStep::InspectLaterB || Step == EStep::RefreshInspectLaterB;
         const bool bRoundTwo = bLaterB || Step == EStep::LaterA || Step == EStep::RefreshLaterA ||
-            Step == EStep::LaterMoveA || Step == EStep::RefreshLaterMoveA;
+            Step == EStep::LaterMoveA || Step == EStep::RefreshLaterMoveA || Step == EStep::ReturnLaterShooterA ||
+            Step == EStep::LaterShotA || Step == EStep::RefreshLaterShotA;
         const bool bFollowingPost = bCardPost || Step == EStep::SelectedMoveB || Step == EStep::StationaryB ||
-            Step == EStep::DeclinedA || Step == EStep::LaterResultB || Step == EStep::LaterMoveA;
+            Step == EStep::DeclinedA || Step == EStep::LaterResultB || Step == EStep::LaterMoveA || Step == EStep::LaterShotA;
         const bool bFollowingReaction = Step == EStep::ReactionA || Step == EStep::RefreshReactionA;
         const bool bFollowingReceipt = bFollowingPost || Step == EStep::RefreshReceiptB || Step == EStep::RefreshReceiptA ||
-            Step == EStep::RefreshLaterResultB || Step == EStep::RefreshLaterMoveA;
+            Step == EStep::RefreshLaterResultB || Step == EStep::RefreshLaterMoveA || Step == EStep::RefreshLaterShotA;
         const bool bFollowingB = bLaterB || Step == EStep::FollowingDrawB || Step == EStep::RefreshReceiptB ||
             Step == EStep::ReturnChoiceB || Step == EStep::ReturnOwnerB || Step == EStep::RefreshOwnerB ||
             Step == EStep::ReturnMoveB || Step == EStep::SelectedMoveB || Step == EStep::StationaryB;
@@ -1776,16 +1808,18 @@ struct FReserveRoute
         const bool bLaterMove = bRoundTwo && !bWaitReaction && !bLaterReaction &&
             Same(FollowingPhase, TEXT("battle / movement"));
         const bool bLaterShoot = bRoundTwo && Same(FollowingPhase, TEXT("battle / shooting"));
-        if (bFollowingShoot && bFollowingPost)
+        if ((bFollowingShoot || bLaterShoot) && bFollowingPost)
         {
             bMissionOpportunity = Prompt && Prompt->Detail &&
-                FString(Prompt->Detail).StartsWith(TEXT("Player B's Shooting is read only."), ESearchCase::CaseSensitive);
+                FString(Prompt->Detail).StartsWith(bLaterShoot ? TEXT("Round 2   /   Player A   /   Read only") :
+                    TEXT("Player B's Shooting is read only."), ESearchCase::CaseSensitive);
         }
         const auto Deployment = bPrivateB || bPaymentB || bTarget ? EDeploymentView::CardActionB :
             bTargetA ? EDeploymentView::CardAction :
             bLaterMove ? EDeploymentView::DrawnMovement : bLaterReaction ? EDeploymentView::LaterReaction :
             bFollowingMove ? EDeploymentView::FollowingMovement : bFollowingReaction ? EDeploymentView::FollowingReaction :
             bFollowingShoot && !bMissionOpportunity ? EDeploymentView::FollowingShooting :
+            bLaterShoot && !bMissionOpportunity ? EDeploymentView::LaterShooting :
             bFollowingResult ? EDeploymentView::FollowingDrawResult : bCommandB ? EDeploymentView::DrawB :
             bOverwatch ? EDeploymentView::FireOverwatch : bShooting ? EDeploymentView::Shooting :
             bPath ? EDeploymentView::MovementPathA :
@@ -1970,7 +2004,8 @@ struct FReserveRoute
                 if (bPrebattle || bBattle)
                 {
                     const auto& Points = View.PublicPoints;
-                    const int32 CommandPoints = bRoundTwo ? 3 : bCommandB ? 2 : bBattle ? 1 : 0;
+                    const bool bNextCommand = LaterShooting > 0 && Same(View.Phase, TEXT("battle / command"));
+                    const int32 CommandPoints = bNextCommand ? 4 : bRoundTwo ? 3 : bCommandB ? 2 : bBattle ? 1 : 0;
                     // Observe the actual debit once. Both viewers must keep this
                     // balance and the corresponding receipt through later reads.
                     if (Points && !PaidTitle.IsEmpty() && PaidCommandPoints == INDEX_NONE)
@@ -2135,16 +2170,17 @@ struct FReserveRoute
                         !Test.TestTrue(TEXT("The consumed decline cannot answer a Shooting decision"),
                             PreviousDecline && !Client->DeclineStratagem(*PreviousDecline) && !View.bBusy &&
                             Network.Matches(View, Posts))) { return Stop(); }
-                    if ((bShooting || bFollowingShoot) && !bMissionOpportunity)
+                    if ((bShooting || bFollowingShoot || bLaterShoot) && !bMissionOpportunity)
                     {
                         if (bB != bFollowingShoot)
                         {
                             if (!Test.TestTrue(TEXT("Only the Shooting actor can see the issued unit and type choices"),
                                 View.DecisionPresentation == Presentation::PrebattleComplete && NoChoice(View) && !LiveButton &&
+                                (!bLaterShoot || Same(View.PlayerHeader(), TEXT("PLAYER B   /   R2"))) &&
                                 Same(Prompt->Title, TEXT("Shooting")) && Prompt->Detail &&
                                 Same(Prompt->Detail, bB ? TEXT("Hand off to Player A for Shooting.") :
                                     TEXT("Hand off to Player B for Shooting.")))) { return Stop(); }
-                            if (bB)
+                            if (bB && !bLaterShoot)
                             {
                                 if (Step == EStep::ShootingB) { return Refresh(EStep::RefreshShootingB); }
                                 return Handoff(bShotType ? EStep::ReturnTypeA : EStep::ShootingA, TEXT("player-a"));
@@ -2152,16 +2188,38 @@ struct FReserveRoute
                         }
                         else
                         {
-                            if (!Test.TestTrue(TEXT("The actor's Shooting controls match the current models, labels and skip list"),
-                                ShootingRows(View, Prompt.GetValue(), bShotType, bB))) { return Stop(); }
-                            const TCHAR* Choice = bShotType ? TEXT("normal") :
-                                bB || Step == EStep::RemainingShooterA ? EndShooting496 : ShootScouts496;
+                            const bool bType = Same(View.RequestType, ShootType496);
+                            if (!Test.TestTrue(TEXT("Each Shooting control matches its issued type or deployed unit, models and skip list"),
+                                (bLaterShoot || bShotType == bType) && ShootingRows(View, Prompt.GetValue(), bB, bLaterShoot)))
+                            { return Stop(); }
+                            // Use B's completion as the complementary case. On A's
+                            // turns select a unit and type if issued, then end only
+                            // on a fresh unit list with that explicit option.
+                            const bool bEnd = !bType && (bB || Step == EStep::RemainingShooterA ||
+                                (bLaterShoot && LaterShooting > 0));
+                            const FString Choice = bEnd ? FString(EndShooting496) : PreferredChoice(View);
+                            const auto& Retired = bType ? FirstShotType : FirstShooters;
+                            if (!Test.TestTrue(TEXT("The selected ID belongs to this offer, on a fresh binding across rounds"),
+                                View.HasAvailableOption(Choice) && (!bLaterShoot || (Retired && LiveButton != Retired))))
+                            { return Stop(); }
                             Client->SubmitOption(Choice);
-                            if (bB || Step == EStep::RemainingShooterA) { Client->SubmitOption(Choice, FirstShooters); }
+                            if (bEnd || bLaterShoot) { Client->SubmitOption(Choice, Retired); }
                             if (!Test.TestTrue(TEXT("Bare IDs and a stale or other player's skip list cannot submit Shooting"),
                                 !View.bBusy && View.Error.IsEmpty() && LiveButton == View.OpeningButtonOffer() &&
                                 Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections))
                             { return Stop(); }
+                            if (bLaterShoot)
+                            {
+                                if (Step == EStep::LaterMoveA || Step == EStep::LaterA || Step == EStep::ReturnLaterShooterA)
+                                {
+                                    PreviousOffer = LiveButton;
+                                    PreviousChoice = Choice;
+                                    // Without a reaction, B hasn't seen the waiting view yet.
+                                    if (Step == EStep::LaterMoveA) { return Handoff(EStep::InspectLaterB, TEXT("player-b")); }
+                                    return Refresh(EStep::RefreshLaterA);
+                                }
+                                return Submit(EStep::LaterShotA, *Choice);
+                            }
                             if (!bB)
                             {
                                 if (Step == EStep::ShootingA || Step == EStep::ShotTypeA)
@@ -2173,9 +2231,10 @@ struct FReserveRoute
                                 if (Step == EStep::RefreshShootingA)
                                 {
                                     FirstShooters = LiveButton;
-                                    return Submit(EStep::ShotTypeA, Choice);
+                                    return Submit(EStep::ShotTypeA, *Choice);
                                 }
-                                return Submit(bShotType ? EStep::RemainingShooterA : EStep::EndedA, Choice);
+                                if (bShotType) { FirstShotType = LiveButton; }
+                                return Submit(bShotType ? EStep::RemainingShooterA : EStep::EndedA, *Choice);
                             }
                         }
                     }
@@ -2223,7 +2282,7 @@ struct FReserveRoute
                         if (bLaterMove && !bB)
                         {
                             const bool bAction = Same(View.RequestType, MoveAction496);
-                            const FString Choice = LaterChoice(View);
+                            const FString Choice = PreferredChoice(View);
                             const auto& Retired = bAction ? FirstAction : FirstMove;
                             if (!Test.TestTrue(TEXT("A sees the current unit or modes and retains a retired first-round binding"),
                                 Retired && LiveButton != Retired && (bAction || !Choice.IsEmpty()))) { return Stop(); }
@@ -2252,10 +2311,10 @@ struct FReserveRoute
                             return Step == EStep::LaterMoveA ? Refresh(EStep::RefreshLaterMoveA) :
                                 Handoff(EStep::InspectLaterB, TEXT("player-b"));
                         }
-                        if (bRoundTwo && !bLaterMove)
+                        if (bRoundTwo && !bLaterMove && (!bLaterShoot || bMissionOpportunity))
                         {
                             if (bLaterShoot) { Client->SubmitOption(EndShooting496, FirstShooters); }
-                            if (!Test.TestTrue(TEXT("Later Shooting or a Tactical draw is read only, with labels only for A"),
+                            if (!Test.TestTrue(TEXT("A mission opportunity or later draw stays read only, with details only for the actor"),
                                 !View.bBusy && Network.Matches(View, Posts) && LaterStop(View, Prompt.GetValue(), bB)))
                             { return Stop(); }
                         }
@@ -2373,6 +2432,7 @@ struct FReserveRoute
                             if (Step == EStep::LaterResultB) { return Refresh(EStep::RefreshLaterResultB); }
                             if (Step == EStep::LaterA) { return Refresh(EStep::RefreshLaterA); }
                             if (Step == EStep::LaterMoveA) { return Refresh(EStep::RefreshLaterMoveA); }
+                            if (Step == EStep::LaterShotA) { return Refresh(EStep::RefreshLaterShotA); }
                             if (Step == EStep::InspectLaterB) { return Refresh(EStep::RefreshInspectLaterB); }
                             if (bFollowingPost) { return Refresh(bB ? EStep::RefreshReceiptB : EStep::RefreshReceiptA); }
                             if (Step == EStep::ReturnOwnerB) { return Refresh(EStep::RefreshOwnerB); }
@@ -2381,7 +2441,10 @@ struct FReserveRoute
                         if (!Test.TestTrue(TEXT("Refresh preserves this viewer's read-only prompt"),
                             Same(Prompt->Title, FollowingTitle) && Same(Prompt->Detail, FollowingDetail))) { return Stop(); }
                         if (Step == EStep::RefreshLaterResultB) { return Handoff(EStep::LaterA, TEXT("player-a")); }
-                        if (Step == EStep::RefreshLaterMoveA) { return Handoff(EStep::InspectLaterB, TEXT("player-b")); }
+                        if (Step == EStep::RefreshLaterMoveA || Step == EStep::RefreshLaterShotA)
+                        { return Handoff(EStep::InspectLaterB, TEXT("player-b")); }
+                        if (Step == EStep::RefreshInspectLaterB && bLaterShoot && !bMissionOpportunity)
+                        { return Handoff(EStep::ReturnLaterShooterA, TEXT("player-a")); }
                         if (Step == EStep::RefreshReceiptA || (bFollowingShoot && !bMissionOpportunity))
                         { return Handoff(EStep::ReturnOwnerB, TEXT("player-b")); }
                         if (bB && !bRoundTwo && !(bMissionOpportunity && Step == EStep::RefreshOwnerB))
@@ -2556,7 +2619,7 @@ struct FReserveRoute
                     }
                     const int32 ExpectedAccepted = (bCorrectB ? 26 : 16) + CardRequestsA.Requests.Num() +
                         CardRequestsB.Requests.Num() + TurnRequestsB.Requests.Num() + int32(bDeclinedA) +
-                        LaterMovement + LaterReaction;
+                        LaterMovement + LaterReaction + LaterShooting;
                     Client->Shutdown();
                     if (!Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
@@ -2570,15 +2633,15 @@ struct FReserveRoute
                         int32 Skipped = 0;
                         for (const auto& Answer : GuardAnswers) { Skipped += int32(Answer.Unit.IsEmpty()); }
                         Test.AddInfo(FString::Printf(
-                            TEXT("RoundMove496 when=%d targeted=%d beacon=%d guards=%d skipped=%d orders=%d replacement=%d ")
+                            TEXT("RoundShoot496 when=%d targeted=%d beacon=%d guards=%d skipped=%d orders=%d replacement=%d ")
                             TEXT("declined=%d spent=%d inspected=%d movement=%d reaction=%d shooting=%d round=%d phase=%s ")
-                            TEXT("laterMovement=%d laterReaction=%d mission=%d accepted=%d metadata=%d projections=%d"),
+                            TEXT("laterMovement=%d laterReaction=%d laterShooting=%d mission=%d accepted=%d metadata=%d projections=%d"),
                             FollowingWhen, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), Skipped,
                             int32(bPaidOrders), int32(!PaidTitle.IsEmpty() && !bPaidOrders), Declined,
                             PaidTitle.IsEmpty() ? 0 : PaidCommandPoints, int32(bInspectedPayment),
                             TurnRequestsB.Requests.Num() - int32(bRoundTwo), int32(bDeclinedA), int32(bRoundTwo), bRoundTwo ? 2 : 1,
                             bLaterShoot || bFollowingShoot ? TEXT("shooting") : bLaterMove ? TEXT("movement") : TEXT("command"),
-                            LaterMovement, LaterReaction, int32(bMissionOpportunity), ExpectedAccepted,
+                            LaterMovement, LaterReaction, LaterShooting, int32(bMissionOpportunity), ExpectedAccepted,
                             Network.Metadata, Network.Projections));
                     }
                     if (bTacticalA)

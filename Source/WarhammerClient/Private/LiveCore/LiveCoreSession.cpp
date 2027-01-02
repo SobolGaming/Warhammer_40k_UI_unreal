@@ -400,7 +400,7 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     }
     bool CanChooseShooting() const
     {
-        return IsShooting() && AfterDeployment != EAfterDeployment496::RecurringBattle && !MovementActor.IsEmpty() &&
+        return IsShooting() && !MovementActor.IsEmpty() &&
             !DrawDecision.Equals(MissionOpportunity, ESearchCase::CaseSensitive) &&
             Viewer.Equals(MovementActor, ESearchCase::CaseSensitive);
     }
@@ -20318,7 +20318,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     if (!Turn) { return false; }
     if (!Setup.CanChooseMovement() && !Setup.CanChooseShooting())
     {
-        if (bMission || (bShooting && Setup.AfterDeployment == EAfterDeployment496::RecurringBattle))
+        if (bMission)
         {
             InspectTurn496(State, Setup);
             return true;
@@ -23790,9 +23790,10 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         Bound.AfterDeployment = EAfterDeployment496::RecurringBattle;
         return Follows(Next, Bound, ObservedMovement);
     }
-    // An exact selection receipt for an action or a typed path belongs
-    // to that turn even when the same unit is offered in a later round.
-    if (Earlier.MovementReceiptRevision == Next.Revision && Exact(Next.Viewer, Earlier.Viewer) &&
+    // A selection receipt binds the returned type, action or path to
+    // that turn even when the same unit is offered again in another round.
+    const bool bSelectedShooter = !Earlier.ShotSource.IsEmpty() && Earlier.Revision == Next.Revision;
+    if ((bSelectedShooter || Earlier.MovementReceiptRevision == Next.Revision) && Exact(Next.Viewer, Earlier.Viewer) &&
         !Earlier.MovementUnit.IsEmpty() && Earlier.LastConfirmed.Round && Next.BattleRound &&
         Next.BattleRound != Earlier.LastConfirmed.Round) { return false; }
     // A full offer or the receipt selecting its unit binds this source
@@ -27719,11 +27720,13 @@ FString FLiveCoreState::PlayerHeader() const
         SessionId.IsEmpty() || ProjectionRevision < 0 || ProjectionRevision != SessionRevision) { return Viewer; }
     if (!BattleTurn)
     {
-        // Waiting viewers have no action or options. The round is public
-        // in the verified Movement projection, including at a reaction.
-        if (Setup496 && Setup496->IsMovement() && Setup496->BattleRound > 1 &&
+        // Waiting viewers can see the verified round even when the
+        // actor's options are absent. Inspection prompts show their own round.
+        if (Setup496 && Setup496->BattleRound > 1 && Setup496->InspectionSummary.IsEmpty() &&
             Exact(Setup496->Session, SessionId) && Exact(Setup496->Viewer, ViewerPlayerId) &&
-            Setup496->Revision == ProjectionRevision && Exact(Phase, TEXT("battle / movement")) &&
+            Setup496->Revision == ProjectionRevision &&
+            ((Setup496->IsMovement() && Exact(Phase, TEXT("battle / movement"))) ||
+             (Setup496->IsShooting() && Exact(Phase, TEXT("battle / shooting")))) &&
             DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete)
         { return FString::Printf(TEXT("%s   /   R%lld"), Viewer, Setup496->BattleRound); }
         return Viewer;
