@@ -1,12 +1,33 @@
 # Unreal client migration and development plan
 
-**Revision 1062, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1063, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-DRAWB — Answer the following Tactical draw on 49.6
+
+On `codex/p2-drawb-496`, continue from [Shooting](#p2-shooter--choose-a-shooter-and-shooting-type-on-496). Let the active viewer answer the following Command draw using the same [Core option](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/docs/ADAPTER_DECISION_CONTRACT.md) boundary as the opening draw. Stop at the resulting interaction. No further card decision, Movement, weapon declaration or new game fixture in this slice.
+
+- [ ] Bind the issued draw to the actor, viewer, game, session, request, revision, board, missions and exact row. Preserve stale, replay, uncertain delivery, refusal, refresh, privacy and handoff checks. Show the confirmation only to the actor.
+- [ ] Read the authoritative result and the next supported view for each player. Retain previous authorized cards, selections, CP, VP, models and board. Display newly visible active and discarded cards with clear ownership. Respect redaction and stop safely at unsupported interactions. Do not predict eligibility, card identity, order or the next decision.
+- [ ] Replace obsolete read-only assertions. Extend shared controls for both viewers and the existing 49.6 real game through one more draw. Cover malformed responses, identity, privacy and recovery. Record inventory and timing changes.
+
+### Following draw verification
+
+**Frontier slot 48 on parent `a6fb8de02ae77c64c221289076de6bd8ece8b0d9`.** Use [the frontier schedule](#choose-complementary-games). Next scheduled expansion is slot 50.
+
+- [ ] Freeze the runtime source, complete independent CODE and requirements reviews, build the Windows Development Editor and run focused interaction, privacy and recovery tests, discovery, the five Slate controls, Unit and Camera, launcher controls, [ordered histories](../development/history-discovery.md#commands) and both transport checks.
+- [ ] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in independent 49.6.0 games, plus the delayed observer. Build and check Resources, Managed, Attach, 49.5, 49.4 and default in the verified [current installation](#windows-playtest-slot). Record the actual requests, any gaps and timing. Linux remains untested.
+- [ ] **P2-DRAWB496-V1, required before merge.** Codex runs one visible Managed game when the display is free. No owner retest is required. Use Windows x64, UE 5.8.3 and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [build and install](../development/p2-selection-496.md#prepare-and-compile) with both `$expectedSource` values set to the reviewed runtime SHA and a fresh copy label. Use that receipt with the [Managed launch steps](../development/p2-outcome-496.md#build-and-verify). Verify the physical current installation before every launch. Allow one game window for up to 23 minutes for entry and observation. Keep request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check the [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both A units. Place both squads at the [Scout positions](../development/p2-selection-496.md#scout-positions). Pass both redeploys and pre-battle actions. Use Hand off and Ready for each viewer change.
+2. Select the Scouts, Deep Strike and the vehicle in turn when offered. Choose Remain Stationary for each. Inspect the issued reaction on both viewers. Check privacy, actor, description and unchanged board. Refresh the actor, decline once and verify the response and actual next request.
+3. Check Shooting handoff, refresh A and select the Scouts. Check the displayed shooting types, choose Normal if offered and inspect the actual outcome. At Command, verify that A can only hand off, B sees the issued draw count and Refresh keeps the offer. Confirm the draw once as B.
+4. Inspect the returned cards and prompt. Refresh, hand off and refresh the other player. Verify authorized titles and privacy, ten placed and four unplaced models, CP, VP, missions and terrain. Record the fixed executable path, hash, statuses, captures, timings and clean shutdown. Investigate unexpected responses. Do not force the game forward.
 
 ## P2-SHOOTER — Choose a shooter and shooting type on 49.6
 
