@@ -1,12 +1,34 @@
 # Unreal client migration and development plan
 
-**Revision 1051, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1052, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-MOVE — Movement choices and Remain Stationary
+
+On `codex/p2-movement-choices-496` continue [#319](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/319) on the standard 49.6.0 player preset. Let a player activate a unit and remain stationary. Path editing, arrivals, disembarking and Shooting commands belong to later PRs. No rule or activation order predictions.
+
+- [ ] Bind the issued Movement unit list to the authorized roster, model IDs and locations. Use the existing scrollable unit rows, board and reserve inspection. Preserve IDs and labels across varied counts and order. Remove the read-only first-prompt gate and its obsolete expectations.
+- [ ] Show the selected unit and issued action rows. Submit only the exact supported Remain Stationary answer. Identify choices that require an unsupported editor and prevent their submission. Display Core’s actual next prompt or a safe read-only boundary. Preserve the board, cards and resources.
+- [ ] Keep viewer, session, actor, request, revision and option binding. Reject mismatches, stale clicks and duplicate writes. Retain the original command through uncertain recovery. Verify repeated Movement prompts, refresh, reopening and handoff without exposing another player’s controls.
+
+### Movement verification
+
+**Frontier slot 43 on parent `934a27317e9333afe019283fc3091b75f6db30c7`.** Expand for the changed decision, recovery and privacy boundaries. Next scheduled expansion remains 45. Follow [test selection](#select-the-cases-before-testing). No required owner retest.
+
+- [ ] Freeze the runtime commit, get independent CODE and requirements reviews, build Editor and verify the affected finite choices, transport, faults and viewer transitions. Run discovery, Slate, Unit and Camera, offline checks and [ordered histories](../development/history-discovery.md#commands). Record coverage and timing changes.
+- [ ] Run the [three frontier games and legacy smoke checks](#choose-complementary-games) including `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in fresh games. Include a deployed unit and a reserve, action refresh and a real stationary submission. Keep delayed observer and timeout controls. Build and verify the Windows package including Resources, Managed and Attach from [current](#windows-playtest-slot). Linux remains untested.
+
+**Both graphical checks block merge.** Codex uses the frozen runtime commit on Windows x64 UE 5.8.3 with [Core 49.6.0 preparation](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Follow [Editor compilation, package build, full copy and fixed installation](../development/p2-selection-496.md#prepare-and-compile) using this PR’s reviewed source in both `$expectedSource` assignments and a fresh label. Run the [fresh PowerShell launch block](../development/p2-outcome-496.md#build-and-verify) once per game with that copy receipt. Use loopback and one window for up to ten minutes at a time. Verify and record the physical path and hash each time. Never run an archived executable.
+
+- [ ] **P2-MOVE496-V1 Managed** Select Fixed Assassination and Bring It Down for A and Tactical for B. Complete setup as below. As A inspect and select the deployed Scouts. Check the issued actions and refresh. Choose Remain Stationary once. Verify HTTP 200, unchanged positions and Core’s next decision. Refresh both viewers and close the client. Verify owned shutdown.
+- [ ] **P2-MOVE496-V2 Attach** Start the [separate local server](../development/p2-selection-496.md#separate-server). Select Tactical for A and Fixed Assassination and Bring It Down for B. Complete setup as below. As A inspect and select the reserve vehicle. Check its location and action rows, disabled unsupported actions if present, handoff, refresh and retained card state without another command. Close the client, check server health and then stop the test server.
+
+In both games capture the [opening footprints](../development/p3-terrain-496.md#automated-footprint-check), reserve the vehicle and Deep Strike, place [B then A Scouts](../development/p2-selection-496.md#scout-positions), complete redeploy and pre-battle with both players and follow issued Tactical choices if any. Use the opaque curtain and Ready on every viewer change. Verify 10 placed and 4 unplaced. Check only the actor can submit. Save private captures, response counts, post-refresh board, resources, active and discarded cards, stop reason and normal shutdown. Investigate unexpected responses before acceptance.
 
 ## P2-OUTCOME — Paid and free Tactical choices
 
