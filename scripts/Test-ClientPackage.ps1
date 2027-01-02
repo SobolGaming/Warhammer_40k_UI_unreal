@@ -75,9 +75,9 @@ function Unreal-Arguments([string[]]$Values) {
 }
 function Get-PackageTimeoutSeconds([string]$TestMode, [string]$Version) {
     if ($TestMode -eq 'Resources') { return 120 }
-    # Three independent 49.6 games share a process. Allow 240 s for the
-    # round-two game, plus the measured 49 s handoff, 119 s reopen and exit.
-    if ($Version -ceq '49.6.0') { return 420 }
+    # One 49.6 process runs all three games. Cover their independent
+    # deadlines (360 + 170 + 170) and 20 s for startup and exit.
+    if ($Version -ceq '49.6.0') { return 720 }
     return 240
 }
 function Assert-PackageDeadline([Collections.IDictionary]$Record, [double]$ElapsedSeconds) {

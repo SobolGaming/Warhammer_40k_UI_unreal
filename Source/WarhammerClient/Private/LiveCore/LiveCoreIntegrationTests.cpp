@@ -2831,10 +2831,19 @@ public:
             Session->CreateAndStart(Endpoint);
             return false;
         }
-        // The extended 49.6 route now makes another turn of real requests.
-        // Bound the entire game independently of the individual HTTP deadlines.
-        const int32 GameSeconds = bOpening496 && !bReopenAfterCreate ? 240 : 170;
-        if (FPlatformTime::Seconds() - Started > GameSeconds)
+        // The repeated Movement game can still be receiving valid replies
+        // at 240 s. Keep the slow-run signal and the individual HTTP limits.
+        const double Elapsed = FPlatformTime::Seconds() - Started;
+        const bool bExtendedGame = bOpening496 && !bReopenAfterCreate;
+        const int32 GameSeconds = bExtendedGame ? 360 : 170;
+        if (bExtendedGame && !bReportedSlowGame && Elapsed > 240.0)
+        {
+            bReportedSlowGame = true;
+            Test->AddInfo(FString::Printf(
+                TEXT("Extended 49.6 game crossed 240 s. Requests sent: player posts=%d metadata=%d projections=%d"),
+                Requests.PlayerPosts, Requests.Metadata, Requests.Projections));
+        }
+        if (Elapsed > GameSeconds)
         {
             Test->AddError(FString::Printf(
                 TEXT("Real Core session/action check exceeded %d seconds. Completion may be unknown."), GameSeconds));
@@ -3083,6 +3092,7 @@ private:
     uint64 AfterProjectionVersion = 0;
     bool bObservedReceiptBeforeProjection = false;
     bool bReopenAfterCreate = false;
+    bool bReportedSlowGame = false;
     bool bReopened = false;
     bool bObserveOpening = false;
     bool bUnexpectedOpenRequest = false;

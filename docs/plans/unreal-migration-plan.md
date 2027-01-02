@@ -18,6 +18,8 @@ On `codex/p2-roundmove-496`, continue from [the first round change](#p2-shooterb
 
 ### Recurring Movement verification
 
+**Timing correction after candidate ~a4510d98~.** Two Managed attempts reached the 240-second game limit while the service was still responding. The 420-second batch limit then interrupted the separate reopen game. Preserve both failed attempts. For the longer 49.6.0 route allow up to 360 seconds for the extended game and 720 seconds for all three games together, including both 170-second limits and 20 seconds for startup and exit. Report request counts when the extended game crosses 240 seconds and retain the existing package overrun flag. Keep every request deadline, refusal, replay, handoff, cleanup and performance check. This changes the maximum wait only. Record actual wall times under load and confirm that a late batch still fails.
+
 **Frontier slot 54 on parent `9da33cbe1d20595ce251b7ebba60567bc5875779`.** Use the [frontier schedule](#choose-complementary-games). Keep both viewers, the repeated Movement request, privacy, handoff, terrain and recovery checks. Next scheduled expansion is slot 55.
 
 - [ ] Freeze the runtime source, complete independent CODE and requirements reviews, build the Windows Development Editor and run focused interaction, privacy and recovery tests, discovery, the five Slate controls, Unit and Camera, launcher controls, [ordered histories](../development/history-discovery.md#commands) and both transport checks.
