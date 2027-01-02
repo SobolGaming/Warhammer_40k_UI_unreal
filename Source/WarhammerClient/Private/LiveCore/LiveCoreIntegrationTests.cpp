@@ -449,7 +449,7 @@ struct FLiveCoreSessionIntegrationTestAccess
             if (!Retained.ModelId.Equals(Poses[Row].ModelId, ESearchCase::CaseSensitive) ||
                 Retained.PositionInches != Poses[Row].PositionInches || Retained.FacingDegrees != Poses[Row].FacingDegrees ||
                 Retained.Waypoints.Num() != Poses[Row].Waypoints.Num() ||
-                (!Offer.IsNormalMove() && !Retained.Waypoints.IsEmpty())) { return false; }
+                (!Offer.IsNormalMove() && !Offer.IsAdvance() && !Retained.Waypoints.IsEmpty())) { return false; }
             for (int32 Via = 0; Via < Retained.Waypoints.Num(); ++Via)
             {
                 if (Retained.Waypoints[Via].PositionInches != Poses[Row].Waypoints[Via].PositionInches ||
@@ -477,8 +477,8 @@ bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic, bool bAfterDe
 
 // Check the actual submission independently of the encoder. Every path starts
 // on the delivered board, with just the reviewed intermediate and final poses.
-bool NormalWire(const FString& Body, const FString& CommandId, const FLiveCoreDeploymentRequest& Path,
-    const TArray<FLiveCoreDeploymentPose>& Reviewed)
+bool MovementWire(const FString& Body, const FString& CommandId, const FLiveCoreDeploymentRequest& Path,
+    const TArray<FLiveCoreDeploymentPose>& Reviewed, bool bAdvance)
 {
     namespace Wire = Warhammer::Migration::E01;
     Wire::FCommandEnvelope Sent;
@@ -492,11 +492,13 @@ bool NormalWire(const FString& Body, const FString& CommandId, const FLiveCoreDe
     const auto Witness = Payload->GetObjectField(TEXT("witness"));
     using FValues = TArray<TSharedPtr<FJsonValue>>;
     const FValues* Paths = nullptr;
+    const TCHAR* ExpectedAction = bAdvance ? TEXT("advance") : Normal;
+    const TCHAR* ExpectedMode = bAdvance ? TEXT("advance") : TEXT("normal");
     if (Payload->Values.Num() != 6 || !Same(Payload->GetStringField(TEXT("proposal_request_id")), Path.RequestId) ||
-        !Same(Payload->GetStringField(TEXT("proposal_kind")), Normal) ||
+        !Same(Payload->GetStringField(TEXT("proposal_kind")), ExpectedAction) ||
         !Same(Payload->GetStringField(TEXT("unit_instance_id")), Path.UnitId) ||
-        !Same(Payload->GetStringField(TEXT("movement_phase_action")), Normal) ||
-        !Same(Payload->GetStringField(TEXT("movement_mode")), TEXT("normal")) ||
+        !Same(Payload->GetStringField(TEXT("movement_phase_action")), ExpectedAction) ||
+        !Same(Payload->GetStringField(TEXT("movement_mode")), ExpectedMode) ||
         !Witness || Witness->Values.Num() != 1 || !Witness->TryGetArrayField(TEXT("model_paths"), Paths) ||
         !Paths || Paths->IsEmpty() || Paths->Num() != Path.Members.Num() || Reviewed.Num() != Path.Members.Num()) { return false; }
     const auto IsPose = [](const TSharedPtr<FJsonValue>& Value, FVector2D Point, double FacingDegrees)
@@ -579,7 +581,7 @@ static int32 MissionRow(int32 FixedRow, bool bPlayerB)
 enum class EDeploymentView
 {
     None, SelectB, PlacementB, SelectA, PlacementA, RedeployA, RedeployB, PrebattleA, PrebattleB, Movement, DrawA, DrawnMovement,
-    CardAction, TargetB, NormalPathA
+    CardAction, TargetB, MovementPathA
 };
 constexpr TCHAR FinishRedeployment[] = TEXT("complete_redeploys");
 constexpr TCHAR FinishPrebattle[] = TEXT("complete_prebattle_actions");
@@ -590,6 +592,7 @@ constexpr TCHAR MoveUnit496[] = TEXT("select_movement_unit");
 constexpr TCHAR MoveAction496[] = TEXT("select_movement_action");
 constexpr TCHAR Stationary496[] = TEXT("remain_stationary");
 constexpr TCHAR Normal496[] = TEXT("normal_move");
+constexpr TCHAR Advance496[] = TEXT("advance");
 
 // Compare only the public kind across the two deliveries. An opaque prompt
 // never identifies which of A's private choices is pending.
@@ -730,7 +733,8 @@ struct FFiniteRequests496
         for (int32 Index = 0; Index < View.Options.Num(); ++Index)
         {
             const auto& Row = View.Options[Index];
-            const bool bEnabled = !Same(Type, MoveAction496) || Same(Row.Id, Stationary496) || Same(Row.Id, Normal496);
+            const bool bEnabled = !Same(Type, MoveAction496) || Same(Row.Id, Stationary496) ||
+                Same(Row.Id, Normal496) || Same(Row.Id, Advance496);
             if (Row.Id.IsEmpty() || Row.Label.IsEmpty() || Row.bAvailable != bEnabled ||
                 View.HasAvailableOption(Row.Id) != bEnabled || Row.ReserveFigures ||
                 (bNew ? Options.Contains(Row.Id) : !Same(Options[Index], Row.Id))) { return false; }
@@ -871,7 +875,7 @@ bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
     const bool bBetaPlaced = bDeployment && Deployment != EDeploymentView::SelectB && Deployment != EDeploymentView::PlacementB;
     const int32 Placed = bBetaPlaced ? 5 + AlphaPlaced : 0;
     const bool bChoosing = bPlayerB ? Deployment == EDeploymentView::SelectB : Deployment == EDeploymentView::SelectA;
-    const bool bPath = !bPlayerB && Deployment == EDeploymentView::NormalPathA;
+    const bool bPath = !bPlayerB && Deployment == EDeploymentView::MovementPathA;
     const bool bEditing = bPlayerB ? Deployment == EDeploymentView::PlacementB : Deployment == EDeploymentView::PlacementA || bPath;
     const bool bRedeploying = bPlayerB ? Deployment == EDeploymentView::RedeployB : Deployment == EDeploymentView::RedeployA;
     const bool bPrebattle = bPlayerB ? Deployment == EDeploymentView::PrebattleB : Deployment == EDeploymentView::PrebattleA;
@@ -1014,8 +1018,8 @@ bool AlphaRows(const FLiveCoreState& View, bool bExpectDeep, bool bExpectVehicle
 // A deploys Deep Strike (2 only), the vehicle (1 and 2), then Scouts (all).
 // Share fresh opens and refreshes across games. Correct one pose for B in
 // RealSessionAction and one for A in ReopenSessionAction. A and then B
-// complete redeployment, then pre-battle, without moving. Exercise a reserve
-// action menu (0), then stationary Scouts and a vehicle path (1). Tactical A
+// complete redeployment, then pre-battle, without moving. Advance Scouts and
+// inspect a reserve (0), remain stationary and move the vehicle (1). Tactical A
 // draws once. Follow the issued card choices through the first Movement offer.
 struct FReserveRoute
 {
@@ -1041,7 +1045,7 @@ struct FReserveRoute
     FString PreviousRequest, PreviousChoice, AlphaChoiceRequest;
     TSharedPtr<const FLiveCoreOpeningOffer> PreviousOffer;
     // Retain each review as an independent expectation for both public boards.
-    FDeploymentDraft Beta, Alpha, VehiclePath;
+    FDeploymentDraft Beta, Alpha, MovementPath;
     TArray<FDeploymentDraft> PlacedAlpha;
     TArray<FLiveCoreTerrainArea> OriginalAreas;
     TArray<FString> DrawnTitles;
@@ -1138,7 +1142,7 @@ struct FReserveRoute
             Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered && Draft.Poses.Num() == Count && Draft.Error.IsEmpty();
     }
 
-    bool ReviewVehiclePath(const FLiveCoreState& View)
+    bool ReviewMovementPath(const FLiveCoreState& View, bool bAdvance)
     {
         using LiveCoreFormations495Integration::Same;
         if (!View.Deployment || View.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment ||
@@ -1146,32 +1150,55 @@ struct FReserveRoute
             !View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) ||
             MoveRequestsA.Requests.Contains(View.RequestId)) { return false; }
         const auto& Current = *View.Deployment;
-        if (Current.Action != ELiveCoreGroundAction::NormalMove || !Current.ScoutDelivery || Current.ArrivalMethods ||
-            !Current.HasPlacementContext() || !Current.SupportsWaypoints() || Current.Members.Num() != AlphaVehicle.Count ||
+        const auto& Fixture = bAdvance ? AlphaScouts : AlphaVehicle;
+        if (Current.Action != (bAdvance ? ELiveCoreGroundAction::Advance : ELiveCoreGroundAction::NormalMove) ||
+            !Current.ScoutDelivery || Current.ArrivalMethods || !Current.HasPlacementContext() ||
+            !Current.SupportsWaypoints() || Current.Members.Num() != Fixture.Count ||
+            (bAdvance ? Current.AdvanceBonusInches <= 0 || Current.AdvanceRollDigest.IsEmpty() :
+                Current.AdvanceBonusInches != 0 || !Current.AdvanceRollDigest.IsEmpty()) ||
             !Same(Current.PlayerId, View.ViewerPlayerId) || !Same(Current.ArmyId, TEXT("army-alpha")) ||
-            !Same(TEXT("deploy:") + Current.UnitId, AlphaVehicle.Id) || !Same(Current.RequestId, View.RequestId) ||
+            !Same(TEXT("deploy:") + Current.UnitId, Fixture.Id) || !Same(Current.RequestId, View.RequestId) ||
             !Same(Current.SessionId, View.SessionId) || !Same(TEXT("session-") + Current.GameId, View.SessionId) ||
-            Current.Revision != View.ProjectionRevision || (VehiclePath.Offer &&
-                (Current.ScoutDelivery == VehiclePath.Offer->ScoutDelivery || !Current.Matches(*VehiclePath.Offer))))
+            Current.Revision != View.ProjectionRevision || (MovementPath.Offer &&
+                (Current.ScoutDelivery == MovementPath.Offer->ScoutDelivery || !Current.Matches(*MovementPath.Offer))))
         { return false; }
-        const auto& Start = Current.Members[0];
-        const auto* Model = View.Models.FindByPredicate([&](const auto& Row) { return Same(Row.Id, Start.ModelId); });
-        if (!Model || !Same(Model->PlacedUnitId, Current.UnitId) || !Same(Model->OwnerPlayerId, Current.PlayerId) ||
-            Start.PlacedPoseDigest.IsEmpty() || Start.StartInches != FVector2D(3, 57) || Start.StartFacingDegrees != 0 ||
-            Model->PositionInches != FVector(Start.StartInches, 0) || Model->FacingDegrees != Start.StartFacingDegrees ||
-            Model->RadiusInches != Start.RadiusInches) { return false; }
 
-        // Enter an intermediate point as well as the endpoint in the ordinary ground editor.
-        FDeploymentRow Row{Start.ModelId, TEXT("4"), TEXT("57")};
-        Row.Waypoints.Add(Warhammer::LiveCore::FWaypointRow{TEXT("3.5"), TEXT("57")});
-        VehiclePath = FDeploymentDraft();
-        if (!VehiclePath.Review(Current, {Row}) || VehiclePath.Stage != FDeploymentDraft::EStage::Review ||
-            !VehiclePath.Offer || VehiclePath.Offer->ScoutDelivery != Current.ScoutDelivery ||
-            !VehiclePath.Offer->Matches(Current) || VehiclePath.PlacementChoice() != ELiveCorePlacementChoice::Offered ||
-            !VehiclePath.Error.IsEmpty() || VehiclePath.Poses.Num() != Current.Members.Num()) { return false; }
-        const auto& End = VehiclePath.Poses[0];
-        return Same(End.ModelId, Start.ModelId) && End.PositionInches == FVector2D(4, 57) && End.FacingDegrees == 0 &&
-            End.Waypoints.Num() == 1 && End.Waypoints[0].PositionInches == FVector2D(3.5, 57) && End.Waypoints[0].FacingDegrees == 0;
+        // OnBoard already checked the deployment coordinates. Keep this input independent
+        // of the random Advance bonus and include an intermediate pose on the first path.
+        const FVector2D Shift(bAdvance ? -0.5 : 1.0, 0);
+        TArray<FDeploymentRow> Rows;
+        Rows.Reserve(Current.Members.Num());
+        for (const auto& Start : Current.Members)
+        {
+            const auto* Model = View.Models.FindByPredicate([&](const auto& Row) { return Same(Row.Id, Start.ModelId); });
+            if (!Model || !Same(Model->PlacedUnitId, Current.UnitId) || !Same(Model->OwnerPlayerId, Current.PlayerId) ||
+                Start.PlacedPoseDigest.IsEmpty() || Start.StartFacingDegrees != 0 ||
+                Model->PositionInches != FVector(Start.StartInches, 0) || Model->FacingDegrees != Start.StartFacingDegrees ||
+                Model->RadiusInches != Start.RadiusInches) { return false; }
+            FDeploymentRow Input{Start.ModelId, FString::SanitizeFloat(Start.StartInches.X + Shift.X),
+                FString::SanitizeFloat(Start.StartInches.Y)};
+            if (Rows.IsEmpty())
+            {
+                Input.Waypoints.Add(Warhammer::LiveCore::FWaypointRow{
+                    FString::SanitizeFloat(Start.StartInches.X + Shift.X / 2), Input.Y});
+            }
+            Rows.Add(MoveTemp(Input));
+        }
+        MovementPath = FDeploymentDraft();
+        if (!MovementPath.Review(Current, MoveTemp(Rows)) || MovementPath.Stage != FDeploymentDraft::EStage::Review ||
+            !MovementPath.Offer || MovementPath.Offer->ScoutDelivery != Current.ScoutDelivery ||
+            !MovementPath.Offer->Matches(Current) || MovementPath.PlacementChoice() != ELiveCorePlacementChoice::Offered ||
+            !MovementPath.Error.IsEmpty() || MovementPath.Poses.Num() != Current.Members.Num()) { return false; }
+        for (int32 Index = 0; Index < Current.Members.Num(); ++Index)
+        {
+            const auto& Start = Current.Members[Index];
+            const auto& End = MovementPath.Poses[Index];
+            if (!Same(End.ModelId, Start.ModelId) || !End.PositionInches.Equals(Start.StartInches + Shift, 1.e-9) ||
+                End.FacingDegrees != 0 || End.Waypoints.Num() != (Index == 0 ? 1 : 0) ||
+                (Index == 0 && (!End.Waypoints[0].PositionInches.Equals(Start.StartInches + Shift * 0.5, 1.e-9) ||
+                    End.Waypoints[0].FacingDegrees != 0))) { return false; }
+        }
+        return true;
     }
 
     bool OnBoard(const FLiveCoreState& View, const FDeploymentDraft& Draft, int32 Slot) const
@@ -1185,8 +1212,8 @@ struct FReserveRoute
         {
             const auto& Pose = Draft.Poses[Index];
             const auto* Model = View.Models.FindByPredicate([&](const auto& Row) { return Same(Row.Id, Pose.ModelId); });
-            const auto* Moved = VehiclePath.Stage == FDeploymentDraft::EStage::Submitted ?
-                VehiclePath.Poses.FindByPredicate([&](const auto& Row) { return Same(Row.ModelId, Pose.ModelId); }) : nullptr;
+            const auto* Moved = MovementPath.Stage == FDeploymentDraft::EStage::Submitted ?
+                MovementPath.Poses.FindByPredicate([&](const auto& Row) { return Same(Row.ModelId, Pose.ModelId); }) : nullptr;
             const auto& Expected = Moved ? *Moved : Pose;
             const double Offset = 1.8 * (Index % 3);
             const FVector2D Input(3.0 + 8.0 * Slot + 1.8 * (Index / 3), bPlayerB ? 3.0 + Offset : 57.0 - Offset);
@@ -1209,7 +1236,7 @@ struct FReserveRoute
         const bool bNew = MoveRequestsA.Requests.IsEmpty() || bSelected || Step == EStep::StationaryA || Step == EStep::MovedA;
         if (!View.FixedMovementOffer || View.OpeningButtonOffer() != View.FixedMovementOffer ||
             View.FixedMovementOffer == PreviousOffer || CardRequestsA.Requests.Contains(View.RequestId) ||
-            (VehiclePath.Offer && Same(View.RequestId, VehiclePath.Offer->RequestId)) ||
+            (MovementPath.Offer && Same(View.RequestId, MovementPath.Offer->RequestId)) ||
             !MoveRequestsA.Matches(View, bNew)) { return false; }
         if (Same(View.RequestType, MoveAction496)) { return MovementPosts != 0; }
         if (!Same(View.RequestType, MoveUnit496) || bSelected) { return false; }
@@ -1343,13 +1370,13 @@ struct FReserveRoute
             Step = Next;
             Draft.Stage = FDeploymentDraft::EStage::Submitted;
             ++Posts;
-            if (Offer.IsNormalMove()) { ++MovementPosts; }
+            if (Offer.IsPathMove()) { ++MovementPosts; }
             if (!bInvalid) { ++Projections; }
             FString Id, Body;
             if (!Test.TestTrue(TEXT("Confirm sends one new player command with every reviewed pose and retires the editor"),
                 Client->SubmitDeployment(Offer, Poses) && View.bBusy && Cleared() && Network.Matches(View, Posts) &&
                 FLiveCoreSessionIntegrationTestAccess::PendingPlacement(*Client, Offer, Poses, Id, Body) &&
-                (!Offer.IsNormalMove() || NormalWire(Body, Id, Offer, Poses)) &&
+                (!Offer.IsPathMove() || MovementWire(Body, Id, Offer, Poses, bStrategicFirst)) &&
                 !Same(Id, InvalidId) && !Same(Body, InvalidBody) && !Client->SubmitDeployment(Offer, Poses)))
             { return Stop(); }
             if (bInvalid) { InvalidId = MoveTemp(Id); InvalidBody = MoveTemp(Body); }
@@ -1478,7 +1505,7 @@ struct FReserveRoute
         const bool bPrivateCard = CardView == ECardView::PrivateA;
         const bool bOrders = CardView == ECardView::Orders;
         const bool bReplacement = CardView == ECardView::Replacement;
-        const auto Deployment = bPath ? EDeploymentView::NormalPathA : bTarget ? EDeploymentView::TargetB :
+        const auto Deployment = bPath ? EDeploymentView::MovementPathA : bTarget ? EDeploymentView::TargetB :
             bPrivateCard || bOrders || bReplacement ? EDeploymentView::CardAction :
             bDrawn ? EDeploymentView::DrawnMovement : bBattle && bTacticalA ? EDeploymentView::DrawA :
             bBattle ? EDeploymentView::Movement : bPrebattleB ? EDeploymentView::PrebattleB :
@@ -1546,7 +1573,7 @@ struct FReserveRoute
                 (bChoosingA || View.RedeployOffer || View.PrebattleOffer || View.OpeningDrawOffer || View.OpeningKeepOffer ||
                     View.FixedMovementOffer || (!LiveButton && View.Options.IsEmpty())) &&
                 (!Beta.Offer || !Client->SubmitDeployment(*Beta.Offer, Beta.Poses)) &&
-                (!VehiclePath.Offer || !Client->SubmitDeployment(*VehiclePath.Offer, VehiclePath.Poses)) &&
+                (!MovementPath.Offer || !Client->SubmitDeployment(*MovementPath.Offer, MovementPath.Poses)) &&
                 (!Alpha.Offer || !Client->SubmitDeployment(*Alpha.Offer, Alpha.Poses)) && !View.bBusy &&
                 (Recovered() ? Same(View.Error, Diagnostic) && !View.bUnknown &&
                     Same(View.LastOutcomeCode, TEXT("proposal_invalid")) : View.Error.IsEmpty()) &&
@@ -1697,10 +1724,11 @@ struct FReserveRoute
                 {
                     if (bPath)
                     {
-                        if (!Test.TestTrue(TEXT("A reviews the vehicle's issued path on a fresh delivery without a POST"),
-                            ReviewVehiclePath(View) && !View.bBusy && Network.Matches(View, Posts))) { return Stop(); }
+                        if (!Test.TestTrue(TEXT("A reviews fresh paths with the same starts and settled roll, without a POST"),
+                            ReviewMovementPath(View, bStrategicFirst) && !View.bBusy && Network.Matches(View, Posts)))
+                        { return Stop(); }
                         if (Step == EStep::ReviewPathA) { return Refresh(EStep::RefreshPathA); }
-                        return SubmitReview(EStep::MovedA, VehiclePath, false);
+                        return SubmitReview(EStep::MovedA, MovementPath, false);
                     }
                     if (bAtMovement && !Test.TestTrue(TEXT("Only the Movement actor receives a fresh binding and the issued rows"),
                         MovementRows(View, Prompt.GetValue(), bB))) { return Stop(); }
@@ -1865,31 +1893,33 @@ struct FReserveRoute
                         PreviousOffer = LiveButton;
                         PreviousChoice = Probe;
                         if (Step == EStep::BattleA && bStrategicFirst) { return Refresh(EStep::RefreshBattleA); }
-                        const bool bSelectVehicle = Step == EStep::ReturnMoveA && bCorrectB && !VehiclePath.Offer;
+                        // Both games exercise the Scouts before the vehicle. On the handoff
+                        // route the vehicle is still in reserve, so stop at its action menu.
+                        const bool bSelectVehicle = Step == EStep::ReturnMoveA &&
+                            (bStrategicFirst ? Same(View.RequestType, MoveUnit496) : !MovementPath.Offer);
                         if (Step == EStep::BattleA || Step == EStep::RefreshBattleA || bSelectVehicle)
                         {
-                            const auto& Fixture = bStrategicFirst || bSelectVehicle ? AlphaVehicle : AlphaScouts;
+                            const auto& Fixture = bSelectVehicle ? AlphaVehicle : AlphaScouts;
                             const auto* Issued = View.Options.FindByPredicate([&](const auto& Row)
                                 { return Same(TEXT("deploy:") + Row.Id, Fixture.Id); });
                             if (!Test.TestTrue(TEXT("Choose an issued reserve or deployed unit by ID and verify its location"),
                                 Issued && Issued->OfferedUnit && Issued->OfferedUnit->Location ==
-                                    (bStrategicFirst ? ELiveCoreUnitLocation::Reserve : ELiveCoreUnitLocation::Battlefield)))
+                                    (bSelectVehicle && bStrategicFirst ? ELiveCoreUnitLocation::Reserve : ELiveCoreUnitLocation::Battlefield)))
                             { return Stop(); }
                             return Submit(bSelectVehicle ? EStep::SelectedVehicleA : EStep::SelectedMoveA, *Issued->Id);
                         }
-                        if (Step == EStep::SelectedMoveA && bCorrectB)
+                        if (Step == EStep::SelectedMoveA)
                         {
-                            if (!Test.TestTrue(TEXT("The deployed fixture exercises a visible disabled action alongside Remain Stationary"),
-                                !DisabledId.IsEmpty() && View.HasAvailableOption(Stationary496))) { return Stop(); }
-                            return Submit(EStep::StationaryA, Stationary496);
+                            return bStrategicFirst ? Submit(EStep::ReviewPathA, Advance496) :
+                                Submit(EStep::StationaryA, Stationary496);
                         }
                         if (Step == EStep::StationaryA) { return Refresh(EStep::RefreshStationaryA); }
-                        if (Step == EStep::SelectedVehicleA) { return Submit(EStep::ReviewPathA, Normal496); }
+                        if (Step == EStep::SelectedVehicleA && bCorrectB) { return Submit(EStep::ReviewPathA, Normal496); }
                         if (Step == EStep::MovedA) { return Refresh(EStep::RefreshMovedA); }
                         if (Step != EStep::ReturnMoveA) { return Handoff(EStep::WatchMoveB, TEXT("player-b")); }
                     }
                     const int32 ExpectedAccepted = bCompleteNow ?
-                        16 + CardRequestsA.Requests.Num() + CardRequestsB.Requests.Num() : bCorrectB ? 19 : 13;
+                        16 + CardRequestsA.Requests.Num() + CardRequestsB.Requests.Num() : bCorrectB ? 19 : 16;
                     Client->Shutdown();
                     if (Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
@@ -7682,7 +7712,7 @@ private:
         const auto& ReviewedOffer = bArrival ? ArrivalOffer : bPath ? NormalOffer : Offer;
         const auto& ReviewedPoses = bArrival ? ArrivalPoses : bPath ? NormalPoses : Poses;
         if (!Access::PendingPlacement(*Session, ReviewedOffer, ReviewedPoses, CommandId, Body) ||
-            (bPath && !NormalWire(Body, CommandId, NormalOffer, NormalPoses)) ||
+            (bPath && !MovementWire(Body, CommandId, NormalOffer, NormalPoses, false)) ||
             (bArrival && !ArrivalWire(Body, CommandId, ArrivalOffer, ArrivalPoses))) { return false; }
         if (Action == EAction::Reconcile) { return Same(CommandId, InvalidId) && Same(Body, InvalidBody); }
         if (Commands.Contains(CommandId)) { return false; }

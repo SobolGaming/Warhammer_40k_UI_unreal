@@ -266,7 +266,8 @@ struct FLiveCoreScene
                 // Even a complete path can fit inside the destination marker on a short move.
                 // Raise the advisory line above the pink marker (top at 2.1 cm).
                 const double LiftCm = (Member.Rectangle.IsSet() || Member.Ellipse.IsSet() ||
-                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsNormalMove()) ? 2.2 : 0.0;
+                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() ||
+                    Draft.Offer->IsNormalMove() || Draft.Offer->IsAdvance()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
@@ -917,7 +918,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike and Strategic Reserves support up to five models on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move supports ordinary ground models with circular bases. Advance supports up to five. Both also support one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. On Core 49.4.0 a single rectangular vehicle can commit to one or both of two reachable enemies. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support ordinary ground models with circular bases. Both also support one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. On Core 49.4.0 a single rectangular vehicle can commit to one or both of two reachable enemies. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -1107,7 +1108,7 @@ public:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance() && Value.Deployment->RequiresOrdinaryBoard())
                             { return FText::FromString(TEXT("Advance\nPick or type one destination in inches and facing in degrees. Core checks the direct ground path.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
-                            { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
+                            { return FText::FromString(TEXT("Advance\nThe roll adds inches to movement. Pick or type destinations and facing. Add optional ground waypoints in order (Z 0). Core checks the paths.")); }
                             if (Value.Deployment && Value.Deployment->IsBattleFocusMove())
                             {
                                 const TCHAR* Effect = Value.Deployment->IsSwiftAsTheWind()

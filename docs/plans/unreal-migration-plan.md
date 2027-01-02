@@ -1,12 +1,61 @@
 # Unreal client migration and development plan
 
-**Revision 1056, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1058, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-ADVANCE — Issued Advance paths on Core 49.6
+
+On `codex/p2-advance-496`, extend the [ordinary ground editor](#p2-path--normal-move-on-core-496) on the standard 49.6.0 player preset. Core decides which actions are offered, rolls the bonus, validates the path and issues the next request. Separate flight, grant choices, rerolls, reserve arrival and Shooting are outside this PR. Do not invent a bonus, a legal distance or an automatic answer to another prompt.
+
+- [x] Enable the exact issued ordinary Advance on a deployed unit. Bind the selected mode, unit, viewer, action and result to the current proposal. Read Core’s settled roll and display the bonus separately from any estimate of distance. Keep unsupported variants unavailable.
+- [x] Reuse Normal Move editing, board aim, previews, ordered waypoints and review. Accept ordinary ground squads above five and paths above eight intermediate points. Keep the direct path for a single supported rectangle or ellipse. Delete obsolete size and disabled-action expectations. Preserve Normal Move and Remain Stationary.
+- [x] Confirm only the reviewed proposal. Verify mismatched modes, changed roll identity, recorded refusal and correction, stale input, exact replay after uncertainty, refresh, bystanders and viewer isolation. Keep both authorized boards and the actual next request. Never issue a second Advance to resolve an uncertain answer.
+
+### Advance verification
+
+**Frontier slot 45 on parent `911b42005640b38a1c363cc9328af5bd59bfc8b9`.** Run the [scheduled expansion](#choose-complementary-games) on 49.6.0. The following scheduled expansion is slot 50.
+
+- [x] Freeze the runtime source, obtain fresh independent CODE and requirements reviews and build Development Editor. Exercise Advance, Normal Move, larger drafts, proposal and recovery controls. Run discovery, Slate, Unit and Camera, launcher, transport, the [ordered histories](../development/history-discovery.md#commands) and applicable compatibility checks. Record inventory, time, deletions and failures.
+- [x] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in separate games. Extend the handoff game with the deployed Scouts’ Advance. Keep the vehicle Normal Move in the first game. Verify the delayed observer, Windows packaging, Resources, 49.6.0 Managed and Attach, 49.5, 49.4 and default smokes. Use only the verified [current installation](#windows-playtest-slot). Record the first unsupported boundary. No long match or Linux claim.
+- [x] **P2-ADVANCE496-V1, required before merge.** Codex performs this visible test with the display available. No owner retest is required. Use Windows x64 UE 5.8.3, the reviewed runtime source of this branch and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [compile, package and install](../development/p2-selection-496.md#prepare-and-compile), replacing both `$expectedSource` values with the runtime commit and using a new copy label. Use that receipt in the [fresh PowerShell launch instructions](../development/p2-outcome-496.md#build-and-verify) with Managed. Verify the complete fixed copy before every launch. One window, up to 18 minutes for desktop interaction and observation. Leave request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both the vehicle and Deep Strike, place [B and A Scouts](../development/p2-selection-496.md#scout-positions) and pass both redeploys and pre-battle actions. Use Hand off and Ready at each viewer change.
+2. Inspect A’s Scouts, select them and choose the issued Advance once. Record Core’s actual prompt and settled bonus. Refresh, verify that the roll and starting poses stay put and that B sees no editor behind the private handoff. Return to A.
+3. Reduce X by half an inch for every Scout, leaving Y and facing unchanged. Review all five destinations and paths, edit, review again and confirm once. Check HTTP status, the next prompt, all ten positions, four unplaced models, points and cards. Refresh both viewers. Enlarge the window for final terrain checks. Record the physical executable, hash, captures, response counts and clean shutdown. Investigate any refusal.
+
+### Advance results
+
+[PR #325](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/325) uses [runtime b53e7b5f](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/b53e7b5f27e9eeb06efcf845160bd6e741532f47). Follow the Windows instructions above with `.local/development/p2advance496-outside-copy.json` for this installation. Verify the physical [current slot](#windows-playtest-slot) before every packaged launch.
+
+- **Scope.** The standard 49.6.0 player game now reuses the path editor for an issued ground Advance. The client shows Core’s settled bonus. The raw die and modified result are separate. The observed ordinary proposal supplies no final path budget. Core decides legality. Other movement modes, grant choices, rerolls and reserve placement remain separate.
+- **Review.** CODE found that short circular Advance paths could sit under the pink destinations at `9506225b`. Requirements review identified a repeated heading. Raised the amber segments and waypoints, removed the duplicate label and initialized the roll variables. Both independent reviewers passed the correction. The Development Editor still reported a separate `Pixel` warning in `E02WorldInputTests.cpp`.
+- **Consolidation.** Deleted the expectation that ordinary Advance was disabled. Replaced the Normal Move only helper with one parameterized path check. The existing Advance controls cover modified totals above six, malformed rolls and a 12-model, nine-waypoint example. Retained distinct refusal, stale input, correction, viewer isolation and uncertain replay checks. The focused selector included the existing `Advance.VehicleReceipts` case by prefix. The first private checklist expected 14, so it rejected an otherwise green run. Checked registration in source and matched all 15 identities and results on the reviewed candidate without dropping a case.
+- **Live boundary.** Extended the handoff game through Advance on the five deployed Scouts, including a midpoint, refresh, both players and bystanders. The Editor observed one creation, one start, 16 successful player commands, 29 metadata reads and 46 projections. It reached the reserve vehicle’s action menu. The changed-roll correction and interruption cases are simulated.
+
+[Automated evidence](evidence/2027-01-02-p2advance496-native.json) records 3,188 passes, the same inventory as #324. This includes 605 offline checks, 1,989 histories, 569 Unit and Camera tests, four Editor games, two transport controls and 19 packaged checks. Count the focused cases once. Discovery and five passing Slate cases are separate. Both packaged connection modes repeated all three 49.6 player games. Resources, 49.5, 49.4 and default passed on Windows. Linux remains untested.
+
+| Windows tests | [#324](evidence/2027-01-02-p2path496-native.json) seconds | #325 seconds |
+| --- | ---: | ---: |
+| History process wall / CPU | 604.94 / 586.31 | 509.01 / 498.28 |
+| Unit and Camera process wall / CPU | 414.28 / 415.84 | 414.97 / 418.41 |
+| Three 49.6 Editor games, summed spans | 288.18 | 281.06 |
+| Time inside those games | 192.84 | 186.66 |
+| Six package groups, summed spans | 634.15 | 544.60 |
+
+Measured intervals overlapped for 440.84 s. History discovery took 27.53 s. Unit test bodies took 390.55 s, of which the 175 names containing `495` accounted for 290.80 s and `DraughtCommand` alone took 103.60 s. `ReserveRoutes496` took 12.65 s. The Managed and Attach native waits took 207.23 and 192.82 s. These integrated times include transport, Core and client processing. Load, overlap and gameplay differed between runs. No isolated speedup, Core CPU or active agent time was measured.
+
+### P2-ADVANCE496-V1 result
+
+Codex passed the [Managed desktop test](evidence/2027-01-02-p2advance496-visible.json) on 2027-01-02 UTC in 1,003.00 s. Verified the physical `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe` at SHA-256 `EE7CE6F2C97A1BB21F2EF9DA9EDAB691A1B5AC0D36396DA611C6D326585942AB`. The evidence indexes 56 private captures under `.local/development/p2advance496-visible-captures`. Creation returned HTTP 201, start and 15 player commands returned HTTP 200. The game and launcher exited normally, the managed host stopped and the four configurations were unchanged.
+
+A Fixed Assassination and Bring It Down, B Tactical. Both A reserves, B and A Scouts deployed, four passes and private handoffs. A selected Advance once and saw Plan a path and +4 inches. Refresh held starts and bonus. B saw handoff only. Five amber strokes remained visible over pink destinations. Edit and review preserved X 2.5 for models 1 through 3 and X 4.3 for models 4 and 5, Y 57, 55.2, 53.4, 57, 55.2 with facing zero. One Confirm Advance, HTTP 200, revision 92. The first Scout inspector showed X 2.500 Y 57.000. Both refreshed boards showed all five shifted and all five opposing Scouts stationary, four unplaced, both players at one CP and zero VP. A saw Deep Strike and Vehicle Monster reserves, B saw only the handoff action. All 16 terrain outlines passed at opening and both final views.
+
+The desktop test used direct paths. The automated handoff checked the additional midpoint. Compared all ten rendered positions, spot-checked the first model numerically and used integration checks for exact poses. The footprint checker measured 78–98% of exposed perimeter at opening, 89–98% for A and 90–98% for B. No owner retest is needed. Arrival and Shooting are still outside this result.
 
 ## P2-PATH — Normal Move on Core 49.6
 
@@ -149,7 +198,7 @@ Each game had one creation (201), one start (200), 13 accepted player commands t
 
 ### First frontier gameplay gap
 
-[PR #323](#p2-move--movement-choices-and-remain-stationary) closed the read-only unit prompt observed in [#319](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/8613632ac9cabe702aa1199cc5895a237006f1cc/Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp#L19752-L19804). [PR #324](#p2-path--normal-move-on-core-496) carried the shared editor through a confirmed Normal Move on 49.6.0. Next extend the same interaction to issued Advance paths, including the result and movement budget Core actually supplies. Preserve actor and proposal binding, uncertainty recovery, previews and handoff. Continue toward Shooting with the first playable setup. Keep special movement, arrivals and deployment size work separately bounded.
+[PR #323](#p2-move--movement-choices-and-remain-stationary) closed the read-only unit prompt observed in [#319](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/8613632ac9cabe702aa1199cc5895a237006f1cc/Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp#L19752-L19804). [PR #324](#p2-path--normal-move-on-core-496) carried the shared editor through a confirmed Normal Move on 49.6.0. [PR #325](#p2-advance--issued-advance-paths-on-core-496) extended the shared editor to ordinary ground Advance. Continue toward Shooting by following the next issued prompt in the standard game. Keep the observed reserve vehicle menu separate from the action needed to finish the phase. Preserve actor and proposal binding, uncertainty recovery, previews and handoff. Keep special movement, arrivals and deployment size work separately bounded.
 
 ### Core observations
 
@@ -12669,7 +12718,7 @@ Effective at slot 42. The previous alternating and seven-game 49.5.0 matrix is r
 | Frontier player | On 49.6.0 run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in separate games. The last two share the first test’s namespace. Check the most advanced available interactions and individual HTTP results. |
 | Frontier package | Verify resources, 49.6.0 Managed and Attach and applicable real input criteria. Explicitly record missing gameplay beyond the current prompt. Add each successfully ported shared gameplay test here. |
 | Legacy smoke | Check 49.5.0 and 49.4.0 startup and a real command through the package. Check the no-argument default. While delayed setup is legacy-only, retain its distinct observer and transport coverage. |
-| Extended frontier | Exercise all supported shared gameplay boundaries and affected faults. Next scheduled expansion is slot 45. Unreachable long-match coverage is an open [playability goal](#first-playable-windows-game), never a synthetic pass. |
+| Extended frontier | Exercise all supported shared gameplay boundaries and affected faults. Next scheduled expansion is slot 50. Unreachable long-match coverage is an open [playability goal](#first-playable-windows-game), never a synthetic pass. |
 
 Record actual cases and evidence, fresh hosts, source and package identities, failures, unverified paths and elapsed cost. When a responsibility transfers, update selectors, discovery, counts and evidence checks together. Do not discard a legitimate failure or conceal missing coverage by changing an expected count.
 

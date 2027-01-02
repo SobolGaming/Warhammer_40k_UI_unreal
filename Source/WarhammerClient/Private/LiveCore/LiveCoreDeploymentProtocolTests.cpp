@@ -227,6 +227,21 @@ FString AdvanceProjection(int32 Count, int32 Bonus = 4)
     return Body;
 }
 
+// Supply the trace as separate fixture data. Keep the original and current
+// die at six, including the copy inside the unmodified result.
+constexpr TCHAR AdvanceBoostRecord[] = TEXT(R"({"modifier_id":"boost","source_id":"rule-boost","operation":"add","operand":2,"priority":0})");
+FString ModifiedSix(FString Body, const TCHAR* Records = AdvanceBoostRecord, const TCHAR* Applied = TEXT(R"("boost")"),
+    int32 Unbounded = 8, int32 Settled = 8)
+{
+    Body.ReplaceInline(TEXT(R"("roll_modifiers":[])"), *FString::Printf(TEXT(R"("roll_modifiers":[%s])"), Records));
+    Body.ReplaceInline(TEXT(R"("value":6,"modified_roll")"), *FString::Printf(TEXT(R"("value":%d,"modified_roll")"), Settled));
+    Body.ReplaceInline(TEXT(R"("modifiers":[],"unbounded_value":6,"modified_value":6)"),
+        *FString::Printf(TEXT(R"("modifiers":[%s],"unbounded_value":%d,"modified_value":%d)"), Records, Unbounded, Settled));
+    Body.ReplaceInline(TEXT(R"("final_value":6,"applied_modifier_ids":[])"),
+        *FString::Printf(TEXT(R"("final_value":%d,"applied_modifier_ids":[%s])"), Settled, Applied));
+    return Body;
+}
+
 // Synthetic Movement placements. The ordered inventory is nested in
 // context, so the top-level interaction carries no exact model count.
 FString MovementPlacementProjection(int32 Count, const TCHAR* Kind, int32 Round, const TCHAR* ModelState, const TCHAR* Context)
@@ -947,7 +962,7 @@ bool FLiveCoreVehicleAdvanceTest::RunTest(const FString& Parameters)
         Stale(TEXT("changed support"), Original.Replace(bOval ? TEXT("3.625") : TEXT(R"("width_inches":5)"),
             bOval ? TEXT("3.5") : TEXT(R"("width_inches":4.5)")));
         Stale(TEXT("new die with the same result"), Original.Replace(TEXT("die-1"), TEXT("die-2")));
-        Stale(TEXT("changed settled bonus"), VehicleAdvanceProjection(bOval, 1, 6), 6);
+        Stale(TEXT("a modified six settles above the raw die"), ModifiedSix(VehicleAdvanceProjection(bOval, 1, 6)), 8);
 
         FDeploymentDraft Detour;
         Rows[0].Waypoints.Add({TEXT("10"), TEXT("7"), TEXT("90")});
@@ -1081,6 +1096,50 @@ bool FLiveCoreAdvanceOfferTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Changed settled bonus invalidates the offer"), Read(LiveCoreDeploymentTest::AdvanceProjection(5, Bonus)) &&
             State.Deployment.IsSet() && State.Deployment->AdvanceBonusInches == Bonus && !Offer.Matches(*State.Deployment));
     }
+
+    using namespace LiveCoreDeploymentTest;
+    const FString Six = AdvanceProjection(2, 6);
+    const FString Modified = ModifiedSix(Six);
+    if (!TestTrue(TEXT("A raw six may grant eight inches"), Read(Modified) && State.Deployment &&
+        State.Deployment->AdvanceBonusInches == 8 && !State.Deployment->AdvanceRollDigest.IsEmpty())) { return false; }
+    const auto Boosted = *State.Deployment;
+    TestTrue(TEXT("A new source for the same result invalidates the old review"),
+        Read(Modified.Replace(TEXT("rule-boost"), TEXT("other-source"))) && State.Deployment &&
+        State.Deployment->AdvanceBonusInches == 8 && !Boosted.Matches(*State.Deployment) &&
+        !Boosted.AdvanceRollDigest.Equals(State.Deployment->AdvanceRollDigest, ESearchCase::CaseSensitive));
+    const FString Records = FString(TEXT(R"({"modifier_id":"slow","source_id":null,"operation":"add","operand":-9,"priority":-1},)"))
+        + AdvanceBoostRecord;
+    TestTrue(TEXT("Different applied order and a negative trace ending at one"),
+        Read(ModifiedSix(Six, *Records, TEXT(R"("boost","slow")"), -1, 1)) && State.Deployment &&
+        State.Deployment->AdvanceBonusInches == 1);
+    auto InvalidTrace = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Modified.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Modified, ESearchCase::CaseSensitive) && Withheld(Changed));
+    };
+    InvalidTrace(TEXT(R"("roll_modifiers":[{"modifier_id":"boost")"), TEXT(R"("roll_modifiers":[{"modifier_id":"other")"));
+    InvalidTrace(TEXT(R"("source_id":"rule-boost")"), TEXT(R"("source_id":" ")"));
+    InvalidTrace(TEXT(R"("priority":0)"), TEXT(R"("priority":0.25)"));
+    InvalidTrace(TEXT(R"("operand":2)"), TEXT(R"("operand":"2")"));
+    InvalidTrace(TEXT(R"("operation":"add","operand":2)"), TEXT(R"("operation":"divide","operand":0)"));
+    InvalidTrace(TEXT(R"("applied_modifier_ids":["boost"])"), TEXT(R"("applied_modifier_ids":["Boost"])"));
+    InvalidTrace(TEXT(R"("unbounded_value":8)"), TEXT(R"("unbounded_value":7)"));
+    InvalidTrace(TEXT(R"("modified_value":8)"), TEXT(R"("modified_value":7)"));
+    InvalidTrace(TEXT(R"("value":8,"modified_roll")"), TEXT(R"("value":6,"modified_roll")"));
+    TestTrue(TEXT("Missing or repeated applied records cannot bind an Advance"),
+        Withheld(ModifiedSix(Six, AdvanceBoostRecord, TEXT(""))) &&
+        Withheld(ModifiedSix(Six, *(FString(AdvanceBoostRecord) + TEXT(",") + AdvanceBoostRecord), TEXT(R"("boost","slow")"))));
+
+    if (!TestTrue(TEXT("An Advance retains every circular model beyond the original fixture"),
+        Read(ModifiedSix(AdvanceProjection(12, 6))) && State.Deployment && State.Deployment->Members.Num() == 12 &&
+        State.Deployment->Members.Last().ModelId == TEXT("model-12"))) { return false; }
+    TArray<FLiveCoreDeploymentPose> Poses;
+    for (const auto& Member : State.Deployment->Members)
+    { Poses.Add({Member.ModelId, Member.StartInches, Member.StartFacingDegrees}); }
+    for (int32 Index = 0; Index < 9; ++Index)
+    { Poses.Last().Waypoints.Add({FVector2D(3 + Index, 8), 0}); }
+    TestTrue(TEXT("A ninth waypoint on the final Advance row can be sent"),
+        !LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Poses).IsEmpty());
     return true;
 }
 
