@@ -1,12 +1,36 @@
 # Unreal client migration and development plan
 
-**Revision 1072, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1073, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-SHOOTERB — Share Shooting choices and show the next round on 49.6
+
+On `codex/p2-shooterb-496`, continue from [B’s Movement](#p2-moveb--reuse-movement-on-the-following-turn-on-496). Reuse the [issued Shooting controls](#p2-shooter--choose-a-shooter-and-shooting-type-on-496) for both players. Follow the [Core contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/docs/ADAPTER_DECISION_CONTRACT.md) through the first round change in the pinned game. Keep mission opportunities read-only. Attack declarations, scoring decisions and input in the new round are separate work.
+
+- [ ] Let only the actor choose a shooter, shooting type or explicit completion. Bind the exact option, highlighted unit or skipped units, owner, request, viewer, revision, board and source references. Keep the waiting viewer’s handoff and privacy. Remove superseded read-only Shooting checks while retaining mission opportunity coverage.
+- [ ] Follow the actual response. Show the next round’s opening Movement selection or Tactical draw read-only when issued, including the acting viewer’s labels, round, phase and owner. Bind the header to its verified view. Avoid inferring the new round from an actor or card. Check both hands, discarded cards, private choices, payment records, balances, scores, terrain and model positions across the boundary. Preserve stale, pending, rejection, replay and recovery protections.
+- [ ] Share coverage for both actors, wrong sources, stale controls, handoff, changed checkpoint and lost response. Extend the existing live game through B’s explicit completion if offered. Exercise shooter selection and type in the visible game. Verify what Core issued and time the route without new end-to-end registrations.
+
+### Following Shooting verification
+
+**Frontier slot 53 on parent `330f6af40cc7a5fce9f58d553584152b1f6f63ec`.** Use the [frontier schedule](#choose-complementary-games). Keep both viewers, shooting types, completion, privacy, handoff, terrain and recovery checks. Next scheduled expansion is slot 55.
+
+- [ ] Freeze the runtime source, complete independent CODE and requirements reviews, build the Windows Development Editor and run focused interaction, privacy and recovery tests, discovery, the five Slate controls, Unit and Camera, launcher controls, [ordered histories](../development/history-discovery.md#commands) and both transport checks.
+- [ ] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in independent 49.6.0 games, plus the delayed observer. Build and check Resources, Managed, Attach, 49.5, 49.4 and default in the verified [current installation](#windows-playtest-slot). Record the actual requests, any gaps and timing. Linux remains untested.
+- [ ] **P2-SHOOTERB496-V1, required before merge.** Codex runs one visible Managed game when the display is free. No owner retest is required. Use Windows x64, UE 5.8.3 and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [build and install](../development/p2-selection-496.md#prepare-and-compile) with both `$expectedSource` values set to the reviewed runtime SHA and a fresh copy label. Use that receipt with the [Managed launch steps](../development/p2-outcome-496.md#build-and-verify). Verify the physical current installation before every launch. Allow one game window for up to 35 minutes for entry and observation. Keep request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check the [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both A units. Place both squads at the [Scout positions](../development/p2-selection-496.md#scout-positions). Pass both redeploys and pre-battle actions. Use Hand off and Ready for each viewer change.
+2. Select the Scouts, Deep Strike and the vehicle in turn when offered. Choose Remain Stationary for each. Inspect the issued reaction on both viewers. Check privacy, actor, description and unchanged board. Refresh the actor, decline once and verify the response and actual next request.
+3. Check Shooting handoff, refresh A and select the Scouts. Check the displayed shooting types, choose Normal if offered and inspect the actual outcome. At Command, verify that A can only hand off, B sees the issued draw count and Refresh keeps the offer. Confirm the draw once as B.
+4. Follow B’s [issued card choices](#following-payment-verification). Keep when offered and use the first available paid option once, then decline any later price where possible. Refresh B, check both hands and balances and follow the next actual request.
+5. Inspect A’s waiting view. Select B’s Scouts when offered, then choose Remain Stationary. Review any Fire Overwatch with both players. Hand off to the responder, refresh and decline once if offered. Check that A sees the Shooting handoff and has no control or private information from B.
+6. Hand off to B and refresh. Compare the shooter, highlighted models and skipped-unit list to the displayed squad. Select the Scouts if offered, then choose Normal if issued. Check the response and follow fresh supported Shooting choices only. Use End Shooting if a further unit choice offers it. Never force a particular outcome. Verify the actual next request and stop there.
+7. Check both refreshed viewers, curtain, disclosed hand and payment history, CP and VP, terrain and ten placed and four unplaced models. Record actual coverage, timings, command counts, HTTP results, verified executable and hash, private captures and shutdown. Investigate any unexpected response.
 
 ## P2-MOVEB — Reuse Movement on the following turn on 49.6
 
