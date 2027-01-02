@@ -28909,8 +28909,7 @@ namespace LiveCoreHeroicTest
 {
 FString PaidProjection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
 bool Single(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
-bool ReadSingle(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer,
-    LiveCoreProtocol::ECoreProfile Profile);
+bool ReadSingle(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer);
 }
 
 enum class EPaidReaction494 : uint8 { Overwatch, Counter, IntoTheFray };
@@ -30139,8 +30138,7 @@ bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
     Access::RecordAndBlockRequests(Client.Get(), Attempts);
     Access::BindInterruptedCharge(Client.Get());
     auto& State = Access::MutableState(Client.Get());
-    auto Deliver = [&]() { return LiveCoreHeroicTest::ReadSingle(Root, State, TEXT("player-a"),
-        LiveCoreProtocol::ECoreProfile::Core494) && State.CurrentHeroicCharge(); };
+    auto Deliver = [&]() { return LiveCoreHeroicTest::ReadSingle(Root, State, TEXT("player-a")) && State.CurrentHeroicCharge(); };
     if (!TestTrue(TEXT("Current interruption"), Deliver())) { return false; }
     const auto Old = State.HeroicCharge;
     const auto View = Root->GetObjectField(TEXT("projection"));
@@ -30148,7 +30146,7 @@ bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
     const auto BlockDispatch = [&](const TCHAR* Label, const FString& Viewer)
     {
         Access::BindInterruptedCharge(Client.Get(), Viewer);
-        if (!LiveCoreHeroicTest::ReadSingle(Root, State, Viewer, LiveCoreProtocol::ECoreProfile::Core494)) { return false; }
+        if (!LiveCoreHeroicTest::ReadSingle(Root, State, Viewer)) { return false; }
         Client->SelectOfferedOption(Old->UnitId);
         return TestTrue(Label, !Client->SubmitHeroicCharge(*Old) && Attempts.IsEmpty() &&
             State.Options.IsEmpty() && !State.HeroicCharge && !State.HasAvailableOption(Old->UnitId));
