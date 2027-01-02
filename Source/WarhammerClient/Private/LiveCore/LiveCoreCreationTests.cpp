@@ -2901,7 +2901,9 @@ static bool CheckFollowingTarget496(FAutomationTestBase& Test, const FControl& C
     const auto GuardHeader = Delivery(Control, Guard);
     const auto GuardView = BothHands(Guard);
     // Lose two successive projections while A answers on a different
-    // client. The interrupted headers carry an obligation, not an answer.
+    // client. The obligation survives both another Command choice and
+    // a phase change. Only the full owner view can supply the answer.
+    for (const bool bMovement : {false, true})
     {
         TArray<FOpenRequestAttempt> Reads;
         auto Remote = MakeShared<FLiveCoreSession>(Launch);
@@ -2912,14 +2914,27 @@ static bool CheckFollowingTarget496(FAutomationTestBase& Test, const FControl& C
             Remote->OpenExistingSession(Endpoint, Control.Id, Guard.Viewer());
             return Access::Respond(Remote.Get(), 200, Metadata) && Access::Respond(Remote.Get(), Status, Body);
         };
-        auto Missing = Guard;
+        auto Later = Guard;
+        if (bMovement)
+        {
+            Later.AnswerGuard(nullptr);
+            Later.Follow = EDrawStop::Orders;
+            Later.Next = EAfterPlacement496::TacticalMovementB;
+            Later.Revision += 8;
+        }
+        const auto Header = bMovement ? Delivery(Control, Later) : GuardHeader;
+        auto Missing = Later;
         Missing.Pair.First.bResolved = false;
         Missing.TargetMarker = nullptr;
-        if (!Test.TestTrue(TEXT("Objective / two lost projections keep the owner's confirmation pending"),
+        if (!Test.TestTrue(bMovement ? TEXT("Objective / two lost projections carry confirmation into Movement") :
+            TEXT("Objective / two lost projections keep the owner's confirmation pending"),
             Read(Delivery(Control, Target), 503, {}) && !Seen.bHasSession && NoActions(Seen) &&
-            Read(GuardHeader, 503, {}) && !Seen.bHasSession && NoActions(Seen) &&
-            Read(GuardHeader, 200, BothHands(Missing)) && !Seen.Error.IsEmpty() && !Seen.bHasSession && NoActions(Seen) &&
-            Read(GuardHeader, 200, GuardView) && ResultVisible(Seen, Guard) &&
+            Read(Header, 503, {}) && !Seen.bHasSession && NoActions(Seen) &&
+            Read(Header, 200, BothHands(Missing)) && !Seen.Error.IsEmpty() && !Seen.bHasSession && NoActions(Seen) &&
+            Read(Header, 200, bMovement ? BothHands(Later) : GuardView) &&
+            (bMovement ? Seen.bHasSession && Seen.Error.IsEmpty() && NoActions(Seen) &&
+                Seen.Phase == TEXT("battle / movement") && Seen.TemptingObjective496(true) == Later.TargetMarker :
+                ResultVisible(Seen, Guard)) &&
             !Reads.ContainsByPredicate([](const auto& Call) { return Call.bMutation; }))) { return false; }
     }
     Choices->ContinuePlayerHandoff();

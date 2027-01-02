@@ -23460,7 +23460,7 @@ static bool MatchesSelections(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     if (!Current)
     {
         return !Before->HasCards() && (!Before->bTargetResolved ||
-            (Next.Digest.IsEmpty() && Next.AfterDeployment == EAfterDeployment496::FollowingDrawn && !bPending));
+            (Next.Digest.IsEmpty() && Next.AfterDeployment >= EAfterDeployment496::FollowingDrawn && !bPending));
     }
     if (bOwner && !Before->UnconfirmedTargetIds.IsEmpty() &&
         !Before->UnconfirmedTargetIds.ContainsByPredicate([&](const FString& Id)
@@ -31545,6 +31545,26 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
                     !Prior.IsReaction() && Exact(Prior.MovementActor, TurnOwner) &&
                     (!Exact(Prior.Viewer, Fresh->Viewer) || Fresh->Revision > Prior.Revision))
                 { ObservedMovement = &Prior; }
+            }
+        }
+        // A different public offer can follow a decline. A private prompt
+        // alone cannot supersede a payment witnessed on the other viewer.
+        // Require a new public discard or this viewer's own progress past
+        // that offer. Never order one viewer's revision against the other.
+        if (bVerified && Fresh->AfterDeployment == EAfterDeployment496::FollowingDrawn &&
+            Fresh->FollowingHand && !LiveCoreProtocol::Setup496::IsPublicPrompt(Fresh->DrawDecision))
+        {
+            const auto Other = SetupViews.FindRef(Exact(ExpectedViewerPlayerId, TEXT("player-a")) ?
+                TEXT("player-b") : TEXT("player-a"));
+            if (Other && Other->AfterDeployment == Fresh->AfterDeployment && Other->FollowingHand &&
+                LiveCoreProtocol::Setup496::IsPublicPrompt(Other->DrawDecision) && !Other->IsTarget(true) &&
+                !RetiredSetupCheckpoint(*Other) &&
+                Fresh->FollowingHand->DiscardedSources.Num() <= Other->FollowingHand->DiscardedSources.Num())
+            {
+                const auto Own = SetupViews.FindRef(ExpectedViewerPlayerId);
+                bVerified = Own && Own->AfterDeployment == Fresh->AfterDeployment &&
+                    (!Own->SubmittedRequest.IsEmpty() ||
+                        (Exact(Own->DrawDecision, Other->DrawDecision) && Fresh->Revision > Own->Revision));
             }
         }
         for (const auto& Prior : SetupViews)
