@@ -23419,7 +23419,7 @@ static bool SamePathAction(const FLiveCoreSetup496& A, const FLiveCoreSetup496& 
 // the error code nor an unbound diagnostics payload is an authorization.
 static bool RetryOf(const FLiveCoreSetup496& Retry, const FLiveCoreSetup496& Prior)
 {
-    return Retry.IsPath() && Prior.IsPath() && Retry.BattleRound == Prior.BattleRound &&
+    return Retry.IsPath() && Prior.IsPath() && Retry.BattleRound == Prior.VerifiedTurn().Round &&
         Exact(Retry.RejectedPath, Prior.Request) &&
         Exact(Retry.Viewer, Prior.Viewer) && Exact(Retry.MovementActor, Prior.MovementActor) &&
         Exact(Retry.MovementUnit, Prior.MovementUnit) && SamePathAction(Retry, Prior) && Retry.Revision > Prior.Revision &&
@@ -23778,13 +23778,20 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     if (Earlier.MovementReceiptRevision == Next.Revision && Exact(Next.Viewer, Earlier.Viewer) &&
         !Earlier.MovementUnit.IsEmpty() && Earlier.LastConfirmed.Round && Next.BattleRound &&
         Next.BattleRound != Earlier.LastConfirmed.Round) { return false; }
+    // A full offer or the receipt selecting its unit binds this source
+    // to one round. A bare waiting header carries only a lower bound.
+    const bool bBoundSource = Earlier.BattleRound ||
+        (Earlier.MovementReceiptRevision == Earlier.Revision && !Earlier.MovementUnit.IsEmpty()) ||
+        !Earlier.ShotSource.IsEmpty();
+    const bool bOtherRound = bBoundSource && Next.BattleRound &&
+        Next.BattleRound != Earlier.VerifiedTurn().Round;
     if (!Next.ShotSource.IsEmpty())
     {
         const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
         if (Exact(Next.ShotSource, Earlier.Selection) || Exact(Next.ShotSource, Earlier.PathSource) ||
             Exact(Next.ShotSource, Earlier.RejectedPath)) { return false; }
         if (Exact(Next.ShotSource, Earlier.Request) &&
-            (!bSameViewer || !Exact(Earlier.DrawDecision, Opening495::FirstShooting) ||
+            (bOtherRound || !bSameViewer || !Exact(Earlier.DrawDecision, Opening495::FirstShooting) ||
                 !Exact(Next.MovementActor, Earlier.MovementActor) ||
                 (!Earlier.Digest.IsEmpty() && !Earlier.PublicMovementUnits.ContainsByPredicate(
                     [&](const FString& Unit) { return Exact(Unit, Next.MovementUnit); })))) { return false; }
@@ -23797,8 +23804,10 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     // as we do for our own receipt. Unseen actions need no local history.
     if (Next.IsPath() && !Next.PathSource.IsEmpty() && Exact(Next.Viewer, Earlier.Viewer))
     {
+        if (bOtherRound && (Exact(Next.PathSource, Earlier.PathSource) ||
+            (!Next.PathResult.IsEmpty() && Exact(Next.PathResult, Earlier.PathResult)))) { return false; }
         if (Exact(Next.PathSource, Earlier.Request) &&
-            (!Exact(Earlier.DrawDecision, Opening495::MovementAction) ||
+            (bOtherRound || !Exact(Earlier.DrawDecision, Opening495::MovementAction) ||
                 !Exact(Next.MovementActor, Earlier.MovementActor) ||
                 (!Earlier.MovementUnit.IsEmpty() && !Exact(Next.MovementUnit, Earlier.MovementUnit)) ||
                 (!Earlier.Digest.IsEmpty() && !Earlier.ListedPathActions.ContainsByPredicate(
@@ -27685,9 +27694,21 @@ FString FLiveCoreState::PlayerHeader() const
 {
     if (!bHasSession || bHandoffPending || !KnownPlayer(ViewerPlayerId)) { return TEXT("LOCAL PLAY"); }
     const TCHAR* Viewer = Exact(ViewerPlayerId, TEXT("player-a")) ? TEXT("PLAYER A") : TEXT("PLAYER B");
-    if (!BattleTurn || bBusy || bUnknown || bCanReconcile || bDisplayDeclineSnapshot || FinalResult || !BoardBoundsInches.bIsValid ||
-        SessionId.IsEmpty() || !Exact(SessionId, BattleTurn->SessionId) || !Exact(ViewerPlayerId, BattleTurn->ViewerId) ||
-        ProjectionRevision < 0 || ProjectionRevision != SessionRevision || ProjectionRevision != BattleTurn->Revision ||
+    if (bBusy || bUnknown || bCanReconcile || bDisplayDeclineSnapshot || FinalResult || !BoardBoundsInches.bIsValid ||
+        SessionId.IsEmpty() || ProjectionRevision < 0 || ProjectionRevision != SessionRevision) { return Viewer; }
+    if (!BattleTurn)
+    {
+        // Waiting viewers have no action or options. The round is public
+        // in the verified Movement projection, including at a reaction.
+        if (Setup496 && Setup496->IsMovement() && Setup496->BattleRound > 1 &&
+            Exact(Setup496->Session, SessionId) && Exact(Setup496->Viewer, ViewerPlayerId) &&
+            Setup496->Revision == ProjectionRevision && Exact(Phase, TEXT("battle / movement")) &&
+            DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete)
+        { return FString::Printf(TEXT("%s   /   R%lld"), Viewer, Setup496->BattleRound); }
+        return Viewer;
+    }
+    if (!Exact(SessionId, BattleTurn->SessionId) || !Exact(ViewerPlayerId, BattleTurn->ViewerId) ||
+        ProjectionRevision != BattleTurn->Revision ||
         ProjectionVersion != BattleTurn->ProjectionVersion || DecisionPresentation != BattleTurn->Presentation ||
         !Exact(RequestId, BattleTurn->RequestId) || !Exact(RequestType, BattleTurn->RequestType) ||
         !Exact(Phase, BattleTurn->Phase))
@@ -31822,7 +31843,12 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             {
                 const auto& Prior = *Known.Value;
                 if (!Prior.PendingMoveUnit.IsEmpty())
-                { ObservedMovement = &Prior; break; }
+                {
+                    // A later correction can carry a newer round than the
+                    // command that identified the pending mover.
+                    ObservedMovement = Prior.LastConfirmed.Round == Fresh->BattleRound ? &Prior : nullptr;
+                    break;
+                }
                 if (Prior.IsMovement() && Prior.Digest.IsEmpty())
                 { ObservedMovement = nullptr; break; }
                 if (PendingSetup && Prior.IsMovement() && Prior.BattleRound == Fresh->BattleRound &&
@@ -32473,7 +32499,8 @@ void FLiveCoreSession::ReconcileUnknown()
                             return Retained.bBattleDecision && !Unit.IsEmpty() &&
                                 Exact(Observed->MovementActor, Prior->MovementActor) &&
                                 Exact(Observed->MovementUnit, Unit) &&
-                                (Prior->IsPath() || !Exact(Observed->RejectedPath, Prior->Request)) &&
+                                (!Exact(Observed->RejectedPath, Prior->Request) ||
+                                    LiveCoreProtocol::Setup496::RetryOf(*Observed, *Prior)) &&
                                 !Exact(Observed->RejectedPath, Prior->PathSource) &&
                                 LiveCoreProtocol::Setup496::AdvancesBattle(*Observed, *Prior);
                         }

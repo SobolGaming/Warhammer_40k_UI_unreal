@@ -1312,6 +1312,7 @@ struct FReserveRoute
         if (bB != bFollowing)
         {
             return NoChoice(View) && !View.OpeningButtonOffer() &&
+                (!bLater || Same(View.PlayerHeader(), TEXT("PLAYER B   /   R2"))) &&
                 ((!bFollowing && !bLater) || (View.DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete &&
                     Same(Prompt.Detail, bFollowing ? TEXT("Hand off to Player B for Movement.") :
                         TEXT("Hand off to Player A for Movement."))));

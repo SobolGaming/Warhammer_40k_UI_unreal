@@ -1945,6 +1945,8 @@ static FString Setup(const FControl& Control, FSetupSnapshot View)
         {
             auto ShooterSelection = View;
             ShooterSelection.Next = TurnB496(View.Next) ? EAfterPlacement496::ShootingB : EAfterPlacement496::FixedShooting;
+            // Later rounds key these synthetic aliases by the delivery revision.
+            ShooterSelection.Revision -= 4;
             Replace(TEXT("@shooter"), ShooterSelection.Alias());
             Replace(TEXT("@result"), *(TEXT("view-result-") + FString::ChrN(64, View.bB ? TEXT('7') : TEXT('6'))));
         }
@@ -3273,7 +3275,7 @@ static bool RecurringUnits496(const FLiveCoreState& State, const FSetupSnapshot&
         !Prompt || FString(Prompt->Title) != TEXT("Movement")) { return false; }
     if (View.bB)
     {
-        return NoActions(State) && !State.OpeningButtonOffer() && State.PlayerHeader() == TEXT("PLAYER B") &&
+        return NoActions(State) && !State.OpeningButtonOffer() && State.PlayerHeader() == TEXT("PLAYER B   /   R2") &&
             FString(Prompt->Detail) == TEXT("Hand off to Player A for Movement.");
     }
     if (!HasMovementUnits496(State) || State.RequestId != View.Alias() ||
@@ -3371,7 +3373,8 @@ static bool CheckRecurringMovement496(FAutomationTestBase& Test, const FControl&
 
     const auto Prompt = State.SetupPrompt(true, false);
     if (!Test.TestTrue(TEXT("Round 2 / only B may decline the issued Fire Overwatch window"),
-        NoActions(State) && Prompt && FString(Prompt->Title) == TEXT("Fire Overwatch") &&
+        NoActions(State) && State.PlayerHeader() == TEXT("PLAYER A   /   R2") &&
+        Prompt && FString(Prompt->Title) == TEXT("Fire Overwatch") &&
         FString(Prompt->Detail) == TEXT("Hand off to Player B for Fire Overwatch.") &&
         Client.BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
     auto Reaction = Units;
@@ -15668,6 +15671,64 @@ static bool ReviewedPath(const Wire::FCommandEnvelope& Posted, const FLiveCoreDe
 
 namespace Profile496Tests
 {
+// The first complete read after an external selection can skip a round.
+// Keep both copies of each source consistent and change only its identity.
+static bool CheckSkippedRound496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Action, const FSetupSnapshot& Path, const FString& PathBody, FHandView496 Board)
+{
+    using Step = EAfterPlacement496;
+    const auto Check = [&](const TCHAR* Label, const FSetupSnapshot& Earlier, const FString& Initial,
+        const FSetupSnapshot& Later, const FString& Stale, const FString& Fresh)
+    {
+        auto Device = MakeShared<FLiveCoreSession>(Launch);
+        TArray<FOpenRequestAttempt> Reads;
+        Access::HoldRequests(Device.Get(), Reads);
+        const auto& State = Device->GetState();
+        Device->OpenExistingSession(Endpoint, Control.Id, Earlier.Viewer());
+        const auto Header = Delivery(Control, Later);
+        const auto Refresh = [&](const FString& Body)
+        {
+            Device->Refresh();
+            return Access::Respond(Device.Get(), 200, Header) && Access::Respond(Device.Get(), 200, Body);
+        };
+        const FString Case = FString(TEXT("Skipped round / ")) + Label;
+        if (!Test.TestTrue(Case + TEXT(" / witness the earlier request"),
+            Access::Respond(Device.Get(), 200, Delivery(Control, Earlier)) && Access::Respond(Device.Get(), 200, Initial) &&
+            State.Error.IsEmpty() && State.RequestId == Earlier.Alias()) ||
+            !Test.TestTrue(Case + TEXT(" / reject the old source"),
+                Stale != Fresh && Refresh(Stale) && !State.Error.IsEmpty() && NoActions(State) && Device->CanRefresh()))
+        { return false; }
+        return Test.TestTrue(Case + TEXT(" / recover on the same header with a fresh source"),
+            Refresh(Fresh) && RoundBoard496(State, Later) &&
+            (Later.Next == Step::FixedPath ? State.Deployment && State.RequestId == Later.Alias() :
+                NoActions(State) && State.Phase == TEXT("battle / shooting")) &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
+    };
+    auto Earlier = Action;
+    Earlier.Round = 1;
+    Earlier.Revision -= 100;
+    auto OldPath = Earlier;
+    OldPath.Next = Step::FixedPath;
+    OldPath.Revision += 5;
+    const auto OldBody = WithMovementPath(Control, Setup(Control, OldPath), Earlier.Viewer(), MoveScouts,
+        OldPath.Alias(), Earlier.Alias(), false);
+    const auto Stale = PathBody.Replace(Action.Alias(), Earlier.Alias());
+    if (!Check(TEXT("Movement action"), Earlier, Setup(Control, Earlier), Path, Stale, PathBody) ||
+        !Check(TEXT("path source and result"), OldPath, OldBody, Path,
+            Stale.Replace(Action.ResultAlias(), ActionResult), PathBody)) { return false; }
+
+    Earlier.Next = Step::FixedShooting;
+    auto Shooter = Action;
+    Shooter.Next = Step::FixedShooting;
+    Shooter.Revision += 25;
+    auto Type = Shooter;
+    Type.Next = Step::ShootingType;
+    Type.Revision += 4;
+    const auto TypeBody = Board(Type);
+    return Check(TEXT("shooter selection"), Earlier, Setup(Control, Earlier), Type,
+        TypeBody.Replace(Shooter.Alias(), Earlier.Alias()), TypeBody);
+}
+
 static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Control,
     const FSetupSnapshot& Action, const FString& ViewAction, ELiveCoreGroundAction Motion, FHandView496 Board)
 {
@@ -15752,7 +15813,8 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         {
             auto Expired = Action;
             Expired.Round = 1;
-            if (!RejectAndRefresh(TEXT("the same unit's older source cannot bind the new path"),
+            if (!CheckSkippedRound496(Test, Control, Action, Path, PathBody, Board) ||
+                !RejectAndRefresh(TEXT("the same unit's older source cannot bind the new path"),
                 PathBody.Replace(Action.Alias(), Expired.Alias()))) { return false; }
         }
         else
@@ -15830,8 +15892,8 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
     { return false; }
     Rejection->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision"));
     const auto Session = Rejection->GetObjectField(TEXT("session"));
-    Invalid->GetObjectField(TEXT("lifecycle_status"))->GetObjectField(TEXT("payload"))->
-        SetNumberField(TEXT("battle_round"), Action.Round);
+    const auto Violation = Invalid->GetObjectField(TEXT("lifecycle_status"))->GetObjectField(TEXT("payload"));
+    Violation->SetNumberField(TEXT("battle_round"), Action.Round);
     Session->SetObjectField(TEXT("lifecycle_status"), Invalid->GetObjectField(TEXT("lifecycle_status")));
     const auto Receipt = DrawJson(Rejection);
     const auto Original = Access::PendingBody(Client.Get());
@@ -15839,7 +15901,15 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         .Replace(TEXT("Advance path"), TEXT("Normal Move path")) : Receipt.Replace(Retry.Alias(), Path.Alias());
     if (!Check(TEXT("a different action or reused retry ID leaves the original path locked for reconciliation"),
         WrongRefusal != Receipt && Access::Respond(Client.Get(), 422, WrongRefusal) &&
-        State.bUnknown && State.bCanReconcile && NoActions(State) && !Client->CanBeginPlayerHandoff() &&
+        State.bUnknown && State.bCanReconcile && NoActions(State) && !Client->CanBeginPlayerHandoff())) { return false; }
+    if (!bMoverB && !bAdvance && Action.Round == 1)
+    {
+        Violation->SetNumberField(TEXT("battle_round"), 2);
+        if (!Check(TEXT("a rejection citing this path in another round cannot authorize replay"),
+            Reconcile(Client.Get(), Reads, false, DrawJson(Session), false))) { return false; }
+        Violation->SetNumberField(TEXT("battle_round"), Action.Round);
+    }
+    if (!Check(TEXT("the matching rejection permits only the original command"),
         Reconcile(Client.Get(), Reads, false, DrawJson(Session), true) &&
         Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
     Reads.Reset();
@@ -15909,9 +15979,9 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
 
     // The finite choice and the typed path are distinct commands. A
     // second device can answer the path before our first projection GET.
-    enum class EInterruption { None, LostSelectionReceipt, LostProjection, MovedBeforeReplay };
+    enum class EInterruption { None, LostSelectionReceipt, LostProjection, MovedBeforeReplay, LostAcrossRounds };
     for (const auto Gap : {EInterruption::None, EInterruption::LostSelectionReceipt, EInterruption::LostProjection,
-        EInterruption::MovedBeforeReplay})
+        EInterruption::MovedBeforeReplay, EInterruption::LostAcrossRounds})
     {
         const bool bRetryElsewhere = Gap == EInterruption::LostSelectionReceipt || Gap == EInterruption::LostProjection;
         const auto Device = MakeShared<FLiveCoreSession>(Launch);
@@ -15935,10 +16005,31 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         if (!Check(TEXT("the receipt confirms the selection before granting any editor"),
             Access::Respond(Device.Get(), 200, Delivery(Control, Path, EReply::Accepted, ActionEnvelope496.CommandId, Action.Cursor())) &&
             Screen.bLastCommandAccepted && NoActions(Screen))) { return false; }
-        if (Gap == EInterruption::LostProjection)
+        if (Gap == EInterruption::LostProjection || Gap == EInterruption::LostAcrossRounds)
         {
             if (!Access::Respond(Device.Get(), 503, {}) || !Device->CanRefresh() || !NoActions(Screen)) { return false; }
+            Reads.Reset();
             Device->Refresh();
+            if (Gap == EInterruption::LostAcrossRounds)
+            {
+                auto Later = After;
+                Later.Round = 2;
+                Later.Revision += 100;
+                const auto Header = Delivery(Control, Later);
+                const auto Unmoved = DrawView(Test, Control, Later.Follow, false, EDrawOwner::B, true, &Later);
+                if (!Check(TEXT("the pending mover cannot authorize displacement in another round"),
+                    Access::Respond(Device.Get(), 200, Header) &&
+                    Access::Respond(Device.Get(), 200, WithMovedScouts(Unmoved, Facing)) &&
+                    !Screen.Error.IsEmpty() && NoActions(Screen) && Device->CanRefresh())) { return false; }
+                Device->Refresh();
+                if (!Check(TEXT("the unchanged board can be recovered without another submission"),
+                    Access::Respond(Device.Get(), 200, Header) && Access::Respond(Device.Get(), 200, Unmoved) &&
+                    Screen.Error.IsEmpty() && Screen.RequestId == Later.Alias() && HasMovementUnits496(Screen) &&
+                    !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                { return false; }
+                Device->Shutdown();
+                continue;
+            }
             if (!Access::Respond(Device.Get(), 200, DrawJson(Session))) { return false; }
         }
         if (!Check(TEXT("the selection receipt permits a newer board or corrected proposal"),
