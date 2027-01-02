@@ -8,12 +8,12 @@
 #include "Http.h"
 #include "Misc/AutomationTest.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
-#if WITH_EDITOR
-#include "LiveCore/LiveCoreShootingReview.h"
-#include "LiveCore/LiveCoreStratagemReview.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#if WITH_EDITOR
+#include "LiveCore/LiveCoreShootingReview.h"
+#include "LiveCore/LiveCoreStratagemReview.h"
 #include "Misc/CommandLine.h"
 #endif
 
@@ -469,12 +469,70 @@ constexpr TCHAR Deep[] = TEXT("declare_deep_strike:army-alpha:deep-strike-unit")
 constexpr TCHAR Strategic[] = TEXT("declare_strategic_reserves:army-alpha:strategic-reserve-unit");
 constexpr TCHAR ScoutChoice[] = TEXT("deploy:army-beta:scout-redeploy-unit");
 constexpr TCHAR Draw[] = TEXT("draw");
+constexpr TCHAR Normal[] = TEXT("normal_move");
 bool Same(const FString& Value, const FString& Expected);
 bool NoChoice(const FLiveCoreState& View);
-bool NormalWire(const FString& Body, const FString& CommandId, const FLiveCoreDeploymentRequest& Path,
-    const TArray<FLiveCoreDeploymentPose>& Reviewed);
 bool Waiting(const FLiveCoreState& View, bool bFormations);
 bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic, bool bAfterDeep = false);
+
+// Check the actual submission independently of the encoder. Every path starts
+// on the delivered board, with just the reviewed intermediate and final poses.
+bool NormalWire(const FString& Body, const FString& CommandId, const FLiveCoreDeploymentRequest& Path,
+    const TArray<FLiveCoreDeploymentPose>& Reviewed)
+{
+    namespace Wire = Warhammer::Migration::E01;
+    Wire::FCommandEnvelope Sent;
+    Wire::FReadError Error;
+    if (!Wire::ReadCommandEnvelope(Body, Sent, Error, Wire::EWireProfile::Contract49) ||
+        !Same(Sent.CommandId, CommandId) || !Same(Sent.SessionId, Path.SessionId) ||
+        Sent.ExpectedSessionRevision != Path.Revision || !Sent.RequestId || !Same(*Sent.RequestId, Path.RequestId) ||
+        !Sent.ResultId || !Same(*Sent.ResultId, CommandId + TEXT("-result")) ||
+        !Same(Sent.SubmissionKind, TEXT("parameterized_payload"))) { return false; }
+    const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Witness = Payload->GetObjectField(TEXT("witness"));
+    using FValues = TArray<TSharedPtr<FJsonValue>>;
+    const FValues* Paths = nullptr;
+    if (Payload->Values.Num() != 6 || !Same(Payload->GetStringField(TEXT("proposal_request_id")), Path.RequestId) ||
+        !Same(Payload->GetStringField(TEXT("proposal_kind")), Normal) ||
+        !Same(Payload->GetStringField(TEXT("unit_instance_id")), Path.UnitId) ||
+        !Same(Payload->GetStringField(TEXT("movement_phase_action")), Normal) ||
+        !Same(Payload->GetStringField(TEXT("movement_mode")), TEXT("normal")) ||
+        !Witness || Witness->Values.Num() != 1 || !Witness->TryGetArrayField(TEXT("model_paths"), Paths) ||
+        !Paths || Paths->IsEmpty() || Paths->Num() != Path.Members.Num() || Reviewed.Num() != Path.Members.Num()) { return false; }
+    const auto IsPose = [](const TSharedPtr<FJsonValue>& Value, FVector2D Point, double FacingDegrees)
+    {
+        if (!Value || Value->Type != EJson::Object) { return false; }
+        const auto Pose = Value->AsObject();
+        if (!Pose || Pose->Values.Num() != 2) { return false; }
+        const auto Position = Pose->GetObjectField(TEXT("position"));
+        const auto Facing = Pose->GetObjectField(TEXT("facing"));
+        return Position && Facing && Position->Values.Num() == 3 && Facing->Values.Num() == 1 &&
+            Position->HasTypedField<EJson::Number>(TEXT("x")) && Position->HasTypedField<EJson::Number>(TEXT("y")) &&
+            Position->HasTypedField<EJson::Number>(TEXT("z")) && Facing->HasTypedField<EJson::Number>(TEXT("degrees")) &&
+            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("x")), Point.X, 1.e-9) &&
+            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("y")), Point.Y, 1.e-9) &&
+            Position->GetNumberField(TEXT("z")) == 0 && Facing->GetNumberField(TEXT("degrees")) == FacingDegrees;
+    };
+    for (int32 Row = 0; Row < Paths->Num(); ++Row)
+    {
+        if (!(*Paths)[Row] || (*Paths)[Row]->Type != EJson::Object) { return false; }
+        const auto Entry = (*Paths)[Row]->AsObject();
+        const auto& Start = Path.Members[Row];
+        const auto& Endpoint = Reviewed[Row];
+        const FValues* Points = nullptr;
+        if (!Entry || Entry->Values.Num() != 2 || !Same(Start.ModelId, Endpoint.ModelId) ||
+            !Same(Entry->GetStringField(TEXT("model_id")), Endpoint.ModelId) ||
+            !Entry->TryGetArrayField(TEXT("poses"), Points) || !Points || Points->Num() != 2 + Endpoint.Waypoints.Num() ||
+            !IsPose((*Points)[0], Start.StartInches, Start.StartFacingDegrees) ||
+            !IsPose(Points->Last(), Endpoint.PositionInches, Endpoint.FacingDegrees)) { return false; }
+        for (int32 Via = 0; Via < Endpoint.Waypoints.Num(); ++Via)
+        {
+            const auto& Waypoint = Endpoint.Waypoints[Via];
+            if (!IsPose((*Points)[Via + 1], Waypoint.PositionInches, Waypoint.FacingDegrees)) { return false; }
+        }
+    }
+    return true;
+}
 
 // Both standard games use the same public titles. The actual pair varies with the game.
 static bool KnownTacticalTitle(const FString& Card)
@@ -2762,7 +2820,6 @@ constexpr TCHAR MoveDeep[] = TEXT("army-alpha:deep-strike-unit");
 constexpr TCHAR MoveVehicle[] = TEXT("army-alpha:strategic-reserve-unit");
 constexpr TCHAR VehicleModel[] = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
 constexpr TCHAR Stay[] = TEXT("remain_stationary");
-constexpr TCHAR Normal[] = TEXT("normal_move");
 constexpr TCHAR Ingress[] = TEXT("ingress");
 constexpr TCHAR EndShooting[] = TEXT("complete_shooting_phase");
 constexpr TCHAR ShootNormal[] = TEXT("normal");
@@ -3443,65 +3500,6 @@ bool RejectionReceipt(const FLiveCoreState& View, bool bArrival)
         View.Error.Contains(bArrival ? TEXT("strategic_reserves_edge_distance") :
             TEXT("movement_distance_exceeded [witness]"), ESearchCase::CaseSensitive) &&
         !View.bUnknown && !View.bCanReconcile && View.AcceptedActionCount == 0;
-}
-
-// Check the actual submission independently of the encoder. Every path starts
-// on the delivered board, with just the reviewed intermediate and final poses.
-bool NormalWire(const FString& Body, const FString& CommandId, const FLiveCoreDeploymentRequest& Path,
-    const TArray<FLiveCoreDeploymentPose>& Reviewed)
-{
-    namespace Wire = Warhammer::Migration::E01;
-    Wire::FCommandEnvelope Sent;
-    Wire::FReadError Error;
-    if (!Wire::ReadCommandEnvelope(Body, Sent, Error, Wire::EWireProfile::Contract49) ||
-        !Same(Sent.CommandId, CommandId) || !Same(Sent.SessionId, Path.SessionId) ||
-        Sent.ExpectedSessionRevision != Path.Revision || !Sent.RequestId || !Same(*Sent.RequestId, Path.RequestId) ||
-        !Sent.ResultId || !Same(*Sent.ResultId, CommandId + TEXT("-result")) ||
-        !Same(Sent.SubmissionKind, TEXT("parameterized_payload"))) { return false; }
-    const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
-    const auto Witness = Payload->GetObjectField(TEXT("witness"));
-    using FValues = TArray<TSharedPtr<FJsonValue>>;
-    const FValues* Paths = nullptr;
-    if (Payload->Values.Num() != 6 || !Same(Payload->GetStringField(TEXT("proposal_request_id")), Path.RequestId) ||
-        !Same(Payload->GetStringField(TEXT("proposal_kind")), Normal) ||
-        !Same(Payload->GetStringField(TEXT("unit_instance_id")), Path.UnitId) ||
-        !Same(Payload->GetStringField(TEXT("movement_phase_action")), Normal) ||
-        !Same(Payload->GetStringField(TEXT("movement_mode")), TEXT("normal")) ||
-        !Witness || Witness->Values.Num() != 1 || !Witness->TryGetArrayField(TEXT("model_paths"), Paths) ||
-        !Paths || Paths->IsEmpty() || Paths->Num() != Path.Members.Num() || Reviewed.Num() != Path.Members.Num()) { return false; }
-    const auto IsPose = [](const TSharedPtr<FJsonValue>& Value, FVector2D Point, double FacingDegrees)
-    {
-        if (!Value || Value->Type != EJson::Object) { return false; }
-        const auto Pose = Value->AsObject();
-        if (!Pose || Pose->Values.Num() != 2) { return false; }
-        const auto Position = Pose->GetObjectField(TEXT("position"));
-        const auto Facing = Pose->GetObjectField(TEXT("facing"));
-        return Position && Facing && Position->Values.Num() == 3 && Facing->Values.Num() == 1 &&
-            Position->HasTypedField<EJson::Number>(TEXT("x")) && Position->HasTypedField<EJson::Number>(TEXT("y")) &&
-            Position->HasTypedField<EJson::Number>(TEXT("z")) && Facing->HasTypedField<EJson::Number>(TEXT("degrees")) &&
-            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("x")), Point.X, 1.e-9) &&
-            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("y")), Point.Y, 1.e-9) &&
-            Position->GetNumberField(TEXT("z")) == 0 && Facing->GetNumberField(TEXT("degrees")) == FacingDegrees;
-    };
-    for (int32 Row = 0; Row < Paths->Num(); ++Row)
-    {
-        if (!(*Paths)[Row] || (*Paths)[Row]->Type != EJson::Object) { return false; }
-        const auto Entry = (*Paths)[Row]->AsObject();
-        const auto& Start = Path.Members[Row];
-        const auto& Endpoint = Reviewed[Row];
-        const FValues* Points = nullptr;
-        if (!Entry || Entry->Values.Num() != 2 || !Same(Start.ModelId, Endpoint.ModelId) ||
-            !Same(Entry->GetStringField(TEXT("model_id")), Endpoint.ModelId) ||
-            !Entry->TryGetArrayField(TEXT("poses"), Points) || !Points || Points->Num() != 2 + Endpoint.Waypoints.Num() ||
-            !IsPose((*Points)[0], Start.StartInches, Start.StartFacingDegrees) ||
-            !IsPose(Points->Last(), Endpoint.PositionInches, Endpoint.FacingDegrees)) { return false; }
-        for (int32 Via = 0; Via < Endpoint.Waypoints.Num(); ++Via)
-        {
-            const auto& Waypoint = Endpoint.Waypoints[Via];
-            if (!IsPose((*Points)[Via + 1], Waypoint.PositionInches, Waypoint.FacingDegrees)) { return false; }
-        }
-    }
-    return true;
 }
 
 // Check the ordinary, unpaid placement independently of the command writer.
