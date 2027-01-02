@@ -266,7 +266,8 @@ struct FLiveCoreScene
                 // Even a complete path can fit inside the destination marker on a short move.
                 // Raise the advisory line above the pink marker (top at 2.1 cm).
                 const double LiftCm = (Member.Rectangle.IsSet() || Member.Ellipse.IsSet() ||
-                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsNormalMove()) ? 2.2 : 0.0;
+                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() ||
+                    Draft.Offer->IsNormalMove() || Draft.Offer->IsAdvance()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
@@ -4102,7 +4103,7 @@ private:
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in\nRectangle %.4g × %.4g in"),
                 Offer.AdvanceBonusInches, Offer.Members[0].Rectangle->LengthInches, Offer.Members[0].Rectangle->WidthInches)
             : Offer.IsAdvance()
-            ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in\nPink destinations, amber paths."), Offer.AdvanceBonusInches)
+            ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
             : Offer.IsFallBack()
             ? FString::Printf(TEXT("%s   /   %s   /   %s"), Title, Offer.MovementMode(), *Offer.FallBackMode)
             : FString(Title);

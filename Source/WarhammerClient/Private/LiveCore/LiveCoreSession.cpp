@@ -2473,7 +2473,7 @@ bool ReadSettledAdvance(const TSharedPtr<FJsonObject>& Roll, int64 Round, FLiveC
     const auto Original = Object(State, TEXT("original_result"));
     const auto Modified = Object(Roll, TEXT("modified_roll"));
     const auto Unmodified = Object(Modified, TEXT("unmodified"));
-    int64 Bonus, Die, Unbounded;
+    int64 Bonus = 0, Die = 0, Unbounded = 0;
     FString RequestId, Reason, RollId;
     const TArray<TSharedPtr<FJsonValue>>* Modifiers = nullptr;
     TArray<FString> Applied;
