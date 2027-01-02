@@ -1135,7 +1135,8 @@ struct FReserveRoute
     ECardView PublicCardView = ECardView::Unknown;
     FString TargetObjective, BeaconUnit, GuardLines, PaidTitle;
     int32 PaidCommandPoints = INDEX_NONE;
-    bool bPaidOrders = false, bInspectedPayment = false, bDeclinedA = false, bMissionOpportunity = false;
+    bool bPaidOrders = false, bInspectedPayment = false, bDeclinedA = false;
+    bool bInspectShooting = false, bDeclarationStop = false;
     int32 Kept = 0, Declined = 0, LastPostsB = 0, TurnPosts = 0, FollowingWhen = 0, FollowingAccepted = 0;
     bool bMandatoryRedraw = false, bMaskedB = false;
     TSharedPtr<FLiveCoreSession> ReceiptClient;
@@ -1467,7 +1468,7 @@ struct FReserveRoute
     {
         using namespace LiveCoreFormations495Integration;
         const bool bShooting = Same(View.Phase, TEXT("battle / shooting"));
-        if (bShooting != bMissionOpportunity || (!bShooting && !Same(View.Phase, TEXT("battle / command"))) ||
+        if (bShooting != bInspectShooting || (!bShooting && !Same(View.Phase, TEXT("battle / command"))) ||
             !Same(Prompt.Title, bShooting ? TEXT("Shooting") : TEXT("Command")) || !Prompt.Detail ||
             !Same(View.PlayerHeader(), bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) ||
             View.DecisionPresentation != ELiveCoreDecisionPresentation::PrebattleComplete || !NoChoice(View) ||
@@ -1484,6 +1485,11 @@ struct FReserveRoute
             { return false; }
             const int32 Count = FCString::Atoi(*Detail);
             return Count > 0 && Same(Detail, FString::FromInt(Count));
+        }
+        if (bDeclarationStop)
+        {
+            return !SelectedShooter.IsEmpty() &&
+                Same(Detail, TEXT("Shooting declaration   /   ") + SelectedShooter);
         }
         // Unsupported mission actions are inspection text only. Check their
         // displayed IDs separately from finite options and never submit one.
@@ -1814,17 +1820,19 @@ struct FReserveRoute
         const bool bNextMove = bLaterMove && LaterShooting > 0;
         if ((bFollowingShoot || bLaterShoot) && bFollowingPost)
         {
-            bMissionOpportunity = Prompt && Prompt->Detail &&
+            bInspectShooting = Prompt && Prompt->Detail &&
                 FString(Prompt->Detail).StartsWith(bLaterShoot ? TEXT("Round 2   /   Player A   /   Read only") :
                     TEXT("Player B's Shooting is read only."), ESearchCase::CaseSensitive);
+            bDeclarationStop = bInspectShooting && bLaterShoot && !bB &&
+                FString(Prompt->Detail).Contains(TEXT("\nShooting declaration   /   "), ESearchCase::CaseSensitive);
         }
         const auto Deployment = bPrivateB || bPaymentB || bTarget ? EDeploymentView::CardActionB :
             bTargetA ? EDeploymentView::CardAction :
             bNextMove ? EDeploymentView::FollowingMovement : bLaterMove ? EDeploymentView::DrawnMovement :
             bLaterReaction ? EDeploymentView::LaterReaction :
             bFollowingMove ? EDeploymentView::FollowingMovement : bFollowingReaction ? EDeploymentView::FollowingReaction :
-            bFollowingShoot && !bMissionOpportunity ? EDeploymentView::FollowingShooting :
-            bLaterShoot && !bMissionOpportunity ? EDeploymentView::LaterShooting :
+            bFollowingShoot && !bInspectShooting ? EDeploymentView::FollowingShooting :
+            bLaterShoot && !bInspectShooting ? EDeploymentView::LaterShooting :
             bFollowingResult ? EDeploymentView::FollowingDrawResult : bCommandB ? EDeploymentView::DrawB :
             bOverwatch ? EDeploymentView::FireOverwatch : bShooting ? EDeploymentView::Shooting :
             bPath ? EDeploymentView::MovementPathA :
@@ -2175,7 +2183,7 @@ struct FReserveRoute
                         !Test.TestTrue(TEXT("The consumed decline cannot answer a Shooting decision"),
                             PreviousDecline && !Client->DeclineStratagem(*PreviousDecline) && !View.bBusy &&
                             Network.Matches(View, Posts))) { return Stop(); }
-                    if ((bShooting || bFollowingShoot || bLaterShoot) && !bMissionOpportunity)
+                    if ((bShooting || bFollowingShoot || bLaterShoot) && !bInspectShooting)
                     {
                         if (bB != bFollowingShoot)
                         {
@@ -2316,14 +2324,14 @@ struct FReserveRoute
                             return Step == EStep::LaterMoveA ? Refresh(EStep::RefreshLaterMoveA) :
                                 Handoff(EStep::InspectLaterB, TEXT("player-b"));
                         }
-                        if (bRoundTwo && !bLaterMove && (!bLaterShoot || bMissionOpportunity))
+                        if (bRoundTwo && !bLaterMove && (!bLaterShoot || bInspectShooting))
                         {
                             if (bLaterShoot) { Client->SubmitOption(EndShooting496, FirstShooters); }
-                            if (!Test.TestTrue(TEXT("A mission opportunity or later draw stays read only, with details only for the actor"),
+                            if (!Test.TestTrue(TEXT("A declaration, mission opportunity or later draw shows details only to its actor and cannot be submitted"),
                                 !View.bBusy && Network.Matches(View, Posts) && LaterStop(View, Prompt.GetValue(), bB)))
                             { return Stop(); }
                         }
-                        if (bFollowingShoot && !bMissionOpportunity && bB)
+                        if (bFollowingShoot && !bInspectShooting && bB)
                         {
                             if (Step == EStep::RefreshOwnerB) { return Submit(EStep::LaterResultB, EndShooting496); }
                             PreviousOffer = LiveButton;
@@ -2332,7 +2340,7 @@ struct FReserveRoute
                             if (Step == EStep::RefreshReceiptB) { return Handoff(EStep::FollowingDrawA, TEXT("player-a")); }
                             return Refresh(EStep::RefreshOwnerB);
                         }
-                        if (bFollowingShoot && bMissionOpportunity)
+                        if (bFollowingShoot && bInspectShooting)
                         {
                             const FString Notice = TEXT("Player B's Shooting is read only.");
                             const FString Detail = Prompt->Detail;
@@ -2452,11 +2460,11 @@ struct FReserveRoute
                         if (Step == EStep::RefreshLaterResultB) { return Handoff(EStep::LaterA, TEXT("player-a")); }
                         if (Step == EStep::RefreshLaterMoveA || Step == EStep::RefreshLaterShotA)
                         { return Handoff(EStep::InspectLaterB, TEXT("player-b")); }
-                        if (Step == EStep::RefreshInspectLaterB && bLaterShoot && !bMissionOpportunity)
+                        if (Step == EStep::RefreshInspectLaterB && bLaterShoot && !bInspectShooting)
                         { return Handoff(EStep::ReturnLaterShooterA, TEXT("player-a")); }
-                        if (Step == EStep::RefreshReceiptA || (bFollowingShoot && !bMissionOpportunity))
+                        if (Step == EStep::RefreshReceiptA || (bFollowingShoot && !bInspectShooting))
                         { return Handoff(EStep::ReturnOwnerB, TEXT("player-b")); }
-                        if (bB && !bRoundTwo && !(bMissionOpportunity && Step == EStep::RefreshOwnerB))
+                        if (bB && !bRoundTwo && !(bInspectShooting && Step == EStep::RefreshOwnerB))
                         { return Handoff(EStep::FollowingDrawA, TEXT("player-a")); }
                     }
                     else if (bDrawn)
@@ -2635,7 +2643,7 @@ struct FReserveRoute
                     if (!Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
                         (bCorrectB ? (bRoundTwo ? Step == EStep::RefreshLaterA || Step == EStep::RefreshInspectLaterB :
-                            bMissionOpportunity && bFollowingShoot && Same(PreviousChoice, Stationary496) &&
+                            bInspectShooting && bFollowingShoot && Same(PreviousChoice, Stationary496) &&
                             Step == (bDeclinedA ? EStep::RefreshOwnerB : EStep::RefreshFollowingDrawA)) :
                             bAtMovement && Step == (bTacticalA ? EStep::ReopenDrawnB : EStep::ReturnMoveA)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections)) { return true; }
@@ -2646,13 +2654,14 @@ struct FReserveRoute
                         Test.AddInfo(FString::Printf(
                             TEXT("RoundShoot496 when=%d targeted=%d beacon=%d guards=%d skipped=%d orders=%d replacement=%d ")
                             TEXT("declined=%d spent=%d inspected=%d movement=%d reaction=%d shooting=%d round=%d phase=%s ")
-                            TEXT("laterMovement=%d laterReaction=%d laterShooting=%d mission=%d accepted=%d metadata=%d projections=%d"),
+                            TEXT("laterMovement=%d laterReaction=%d laterShooting=%d mission=%d declaration=%d accepted=%d metadata=%d projections=%d"),
                             FollowingWhen, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), Skipped,
                             int32(bPaidOrders), int32(!PaidTitle.IsEmpty() && !bPaidOrders), Declined,
                             PaidTitle.IsEmpty() ? 0 : PaidCommandPoints, int32(bInspectedPayment),
                             AnsweredB - int32(bRoundTwo), int32(bDeclinedA), int32(bRoundTwo), bRoundTwo ? 2 : 1,
                             bLaterShoot || bFollowingShoot ? TEXT("shooting") : bLaterMove ? TEXT("movement") : TEXT("command"),
-                            LaterMovement, LaterReaction, LaterShooting, int32(bMissionOpportunity), ExpectedAccepted,
+                            LaterMovement, LaterReaction, LaterShooting, int32(bInspectShooting && !bDeclarationStop),
+                            int32(bDeclarationStop), ExpectedAccepted,
                             Network.Metadata, Network.Projections));
                     }
                     if (bTacticalA)

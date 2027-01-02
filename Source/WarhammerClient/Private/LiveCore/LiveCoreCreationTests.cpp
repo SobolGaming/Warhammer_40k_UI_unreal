@@ -1494,6 +1494,8 @@ struct FSetupSnapshot
     // request and projection identities remain specific to each delivery.
     int32 Round = 1;
     const TCHAR* ReserveAction = nullptr;
+    // A declaration reuses the selection source from its viewer's shooting type.
+    int32 DeclarationSourceRevision = 0;
     void AnswerGuard(const TCHAR* Id)
     {
         Pair = Hand();
@@ -1748,7 +1750,8 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
         const bool bDrawnB = View.Next == EAfterPlacement496::DrawnB;
         const auto Owner = bDrawnB ? EDrawOwner::B : EDrawOwner::A;
         using Step = EAfterPlacement496;
-        Status->SetStringField(TEXT("decision_type"), View.Next == Step::MissionB ? TEXT("start_mission_action") :
+        Status->SetStringField(TEXT("decision_type"), View.DeclarationSourceRevision ? TEXT("submit_shooting_declaration") :
+            View.Next == Step::MissionB ? TEXT("start_mission_action") :
             View.Next == Step::FixedShooting || View.Next == Step::ShootingB ?
             TEXT("select_shooting_unit") :
             ShootingType496(View.Next) ? TEXT("select_shooting_type") :
@@ -1947,7 +1950,7 @@ static FString Setup(const FControl& Control, FSetupSnapshot View)
             auto ShooterSelection = View;
             ShooterSelection.Next = TurnB496(View.Next) ? EAfterPlacement496::ShootingB : EAfterPlacement496::FixedShooting;
             // Later rounds key these synthetic aliases by the delivery revision.
-            ShooterSelection.Revision -= 4;
+            ShooterSelection.Revision = View.DeclarationSourceRevision ? View.DeclarationSourceRevision : View.Revision - 4;
             Replace(TEXT("@shooter"), ShooterSelection.Alias());
             Replace(TEXT("@result"), *(TEXT("view-result-") + FString::ChrN(64, View.bB ? TEXT('7') : TEXT('6'))));
         }
@@ -3370,6 +3373,10 @@ static bool CheckRecurringAttach496(FAutomationTestBase& Test, const FControl& C
         !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
 }
 
+// Defined alongside the shared Shooting declaration fixture below.
+static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& Control, TArray<FOpenRequestAttempt>& Attempts,
+    const FSetupSnapshot& Shooting, const FSetupSnapshot& Type, FHandView496 Board, FSubmit496 Submit);
+
 // The pinned game issues both ordinary and reserve actions on the same
 // turn. Each step names a recorded fixture, not an inferred successor.
 static bool CheckRecurringMovement496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
@@ -3490,6 +3497,7 @@ static bool CheckRecurringMovement496(FAutomationTestBase& Test, const FControl&
     if (!SelectShooter496(Test, Control, Client, Attempts, Shooting, Body, Board, Submit, Type) ||
         !Test.TestTrue(TEXT("Round 2 / the selected unit retains the board, cards and ledger"), RoundBoard496(State, Type)))
     { return false; }
+    if (!CheckDeclarationStop496(Test, Control, Attempts, Shooting, Type, Board, Submit)) { return false; }
     Following = Type;
     Following.Next = Step::TacticalMovementB;
     Following.Revision += 42;
@@ -4119,7 +4127,7 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
             if (!Access::Respond(Sender, 200, Delivery(Control, After))) { return false; }
         }
         const bool bReadOnly = (After.Round > 1 && After.Next == EAfterPlacement496::Battle && !After.bFixedA) ||
-            After.Next == EAfterPlacement496::MissionB ||
+            After.Next == EAfterPlacement496::MissionB || After.DeclarationSourceRevision ||
             (After.Next == EAfterPlacement496::DrawnB && After.Follow == EDrawStop::Target ? After.bB : !After.Acting());
         return Test.TestTrue(Case + TEXT(" displays the authenticated projection once"),
             Access::Respond(Sender, 200, Body) && Current.Error.IsEmpty() && !Current.bBusy && !Current.bUnknown &&
@@ -18370,6 +18378,116 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
         FString(Prompt->Detail) == TEXT("Hand off to Player A to fire one to five Scout rifles or hold fire.") :
         State.DecisionPresentation == EView::ScoutDeclarationLimited &&
         FString(Prompt->Detail) == TEXT("This preview requires five eligible rifles. No shot has been declared.");
+}
+}
+
+namespace Profile496Tests
+{
+// Reuse only the matrix request. The 49.6 viewer supplies the selected unit,
+// original selection aliases, active checkpoint, hands and battlefield.
+static TSharedPtr<FJsonObject> DeclarationView496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Snapshot, FHandView496 Board)
+{
+    Wire::FReadError Error;
+    TSharedPtr<FJsonObject> Root;
+    const auto Fixture = BuildShotProjection(Test, Control, EScoutShot::Declaration, Snapshot.Revision, Snapshot.bB, false);
+    if (!Fixture || !Wire::ParseObject(Board(Snapshot), Root, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Type = View->GetObjectField(TEXT("pending_decision"));
+    const auto Source = Type->GetObjectField(TEXT("payload"));
+    const auto Request = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Proposal = Request->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    Request->SetField(TEXT("request_id"), Type->TryGetField(TEXT("request_id")));
+    Proposal->SetField(TEXT("request_id"), Type->TryGetField(TEXT("request_id")));
+    for (const auto* Key : {TEXT("battle_round"), TEXT("unit_instance_id"), TEXT("source_decision_request_id"),
+        TEXT("source_decision_result_id")})
+    { Proposal->SetField(Key, Source->TryGetField(Key)); }
+    Proposal->SetStringField(TEXT("ruleset_descriptor_hash"), Descriptor);
+    for (const auto& Value : Proposal->GetArrayField(TEXT("target_candidates")))
+    {
+        const auto Target = Value->AsObject();
+        Target->GetObjectField(TEXT("weapon_ability_selection_context"))->
+            SetField(TEXT("source_request_id"), Request->TryGetField(TEXT("request_id")));
+        Target->GetObjectField(TEXT("line_of_sight_witness"))->SetStringField(TEXT("ruleset_descriptor_hash"), Descriptor);
+    }
+    View->SetObjectField(TEXT("pending_decision"), Request);
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    return Root;
+}
+
+static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& Control, TArray<FOpenRequestAttempt>& Attempts,
+    const FSetupSnapshot& Shooting, const FSetupSnapshot& Type, FHandView496 Board, FSubmit496 Submit)
+{
+    auto Client = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Client.Get(), Attempts);
+    const auto& State = Client->GetState();
+    Client->OpenExistingSession(Endpoint, Control.Id, Type.Viewer());
+    if (!Test.TestTrue(TEXT("Declaration / reopen on the selected unit's shooting type"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Type)) && Access::Respond(Client.Get(), 200, Board(Type)) &&
+        HasShootingType496(State, Type) && RoundBoard496(State, Type))) { return false; }
+    const auto Before = State.Models;
+    const auto Normal = State.OpeningButtonOffer();
+    auto Actor = Type;
+    Actor.DeclarationSourceRevision = Shooting.Revision;
+    Actor.Revision += 3;
+    const auto Root = DeclarationView496(Test, Control, Actor, Board);
+    if (!Root) { return false; }
+    const auto Body = DrawJson(Root);
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    // Change just one copy, then both copies together at the accepted checkpoint.
+    const auto Drift = MakeShared<FJsonObject>(*Proposal);
+    Drift->SetStringField(TEXT("visibility_cache_key"), TEXT("los:fedcba9876543210"));
+    View->SetObjectField(TEXT("pending_proposal"), Drift);
+    TArray<FString> Rejected{FString(), DrawJson(Root)};
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    const auto Context = Proposal->GetArrayField(TEXT("target_candidates")).Last()->AsObject()->
+        GetObjectField(TEXT("weapon_ability_selection_context"));
+    Context->SetStringField(TEXT("source_request_id"), Shooting.Alias());
+    Rejected.Add(DrawJson(Root));
+    Context->SetStringField(TEXT("source_request_id"), Actor.Alias());
+    Proposal->SetStringField(TEXT("selected_shooting_type"), TEXT("assault"));
+    Rejected.Add(DrawJson(Root));
+    Proposal->SetStringField(TEXT("selected_shooting_type"), TEXT("normal"));
+    Proposal->SetStringField(TEXT("source_decision_request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('9')));
+    Rejected.Add(DrawJson(Root));
+    const auto Inspect = [&](const FSetupSnapshot& Snapshot)
+    {
+        const auto Prompt = State.SetupPrompt(true, false);
+        FString Detail(TEXT("Round 2   /   Player A   /   Read only"));
+        if (!Snapshot.bB) { Detail += FString(TEXT("\nShooting declaration   /   ")) + MoveScouts; }
+        return RoundBoard496(State, Snapshot) && SameModels496(State, Before) && NoActions(State) &&
+            State.PlayerHeader() == (Snapshot.bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) &&
+            State.Phase == TEXT("battle / shooting") && !State.BattleTurn && !State.OpeningButtonOffer() &&
+            Prompt && FString(Prompt->Title) == TEXT("Shooting") && FString(Prompt->Detail).Equals(Detail, ESearchCase::CaseSensitive);
+    };
+    if (!Submit(Client.Get(), Type, Actor, TEXT("normal"), Body, Shooting.Alias(), Rejected) ||
+        !Test.TestTrue(TEXT("Declaration / recover the accepted type and inspect the exact shooter without a weapon editor"),
+            Inspect(Actor) && State.bLastCommandAccepted && State.AcceptedActionCount == 1)) { return false; }
+    const auto Refresh = [&](const FSetupSnapshot& Snapshot, const FString& Projection)
+    {
+        Client->SubmitOption(TEXT("normal"), Normal);
+        Client->SubmitOption(TEXT("submit_parameterized_payload"));
+        if (Client->SubmitShooting(FLiveCoreShootingOffer{}, {}, ELiveCoreShootingChoice::HoldFire) ||
+            !Access::PendingBody(Client.Get()).IsEmpty()) { return false; }
+        Client->Refresh();
+        return Access::Respond(Client.Get(), 200, Delivery(Control, Snapshot)) &&
+            Access::Respond(Client.Get(), 200, Projection) && Inspect(Snapshot) &&
+            !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; });
+    };
+    if (!Test.TestTrue(TEXT("Declaration / refresh retires the old type button and cannot submit an allocation"),
+        Refresh(Actor, Body) && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+    auto Waiting = Actor;
+    Waiting.bB = true;
+    Waiting.Revision -= 5;
+    Waiting.DeclarationSourceRevision -= 5;
+    const auto Other = DeclarationView496(Test, Control, Waiting, Board);
+    if (!Other) { return false; }
+    const auto Public = DrawJson(Other);
+    Client->ContinuePlayerHandoff();
+    return Test.TestTrue(TEXT("Declaration / B sees only the round and player with B's own history on handoff and refresh"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Waiting)) && Access::Respond(Client.Get(), 200, Public) &&
+        !State.bLastCommandHasOutcome && Inspect(Waiting) && Refresh(Waiting, Public));
 }
 }
 
