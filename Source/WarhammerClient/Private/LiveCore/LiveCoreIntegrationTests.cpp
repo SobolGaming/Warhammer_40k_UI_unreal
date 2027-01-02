@@ -584,7 +584,7 @@ static int32 MissionRow(int32 FixedRow, bool bPlayerB)
 enum class EDeploymentView
 {
     None, SelectB, PlacementB, SelectA, PlacementA, RedeployA, RedeployB, PrebattleA, PrebattleB, Movement, DrawA, DrawnMovement,
-    CardAction, TargetB, MovementPathA, FireOverwatch, Shooting, DrawB, FollowingDrawResult
+    CardAction, CardActionB, MovementPathA, FireOverwatch, Shooting, DrawB, FollowingDrawResult
 };
 constexpr TCHAR FinishRedeployment[] = TEXT("complete_redeploys");
 constexpr TCHAR FinishPrebattle[] = TEXT("complete_prebattle_actions");
@@ -634,7 +634,7 @@ static const FString* ActiveTitle496(const FLiveCoreState& View, const FString& 
     { return Same(Card, Fallback) || Same(Card.ToLower().Replace(TEXT("'"), TEXT("")).Replace(TEXT(" "), TEXT("-")), Id); });
 }
 
-// Projection order can put Discard before Keep. Check all issued rows.
+// Check all issued rows. Keep is the preferred test input, wherever it appears.
 static bool WhenDrawnRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, int32& KeepIndex)
 {
     using LiveCoreFormations495Integration::Same;
@@ -662,7 +662,7 @@ static bool WhenDrawnRows496(const FLiveCoreState& View, const FLiveCoreActionPr
             KeepIndex = Index;
         }
     }
-    return KeepIndex != INDEX_NONE;
+    return !View.Options.IsEmpty();
 }
 
 // Exercise every priced button without buying one in the free-answer game.
@@ -701,7 +701,7 @@ static bool PriceRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt
     return bPriced && FreeIndex != INDEX_NONE;
 }
 
-// A waits for B on Target. Only B gets the masked private prompt.
+// A waits for B on Target. Either viewer can receive the masked private prompt.
 static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, bool bB, bool bTarget)
 {
     using LiveCoreFormations495Integration::Same;
@@ -712,8 +712,9 @@ static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, bool bB, bool bTa
         return !bB && Same(Prompt.Title, TEXT("A Tempting Target")) &&
             Same(Detail, TEXT("Player B chooses an objective. Read only."));
     }
-    return bB && Same(Prompt.Title, TEXT("Private choice")) &&
-        Same(Detail, TEXT("Player A has a private decision. Read only."));
+    return Same(Prompt.Title, TEXT("Private choice")) &&
+        Same(Detail, bB ? TEXT("Player A has a private decision. Read only.") :
+            TEXT("Player B has a private decision. Read only."));
 }
 
 // Retain each actor's own request identities. A refresh or a fresh client
@@ -892,8 +893,8 @@ bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
     const bool bResponding = bPlayerB && Deployment == EDeploymentView::FireOverwatch;
     const bool bShooting = !bPlayerB && Deployment == EDeploymentView::Shooting;
     const bool bDrawn = Deployment == EDeploymentView::DrawnMovement || Deployment == EDeploymentView::CardAction ||
-        Deployment == EDeploymentView::TargetB || Deployment == EDeploymentView::FollowingDrawResult;
-    const bool bCardAction = bPlayerB ? Deployment == EDeploymentView::TargetB : Deployment == EDeploymentView::CardAction;
+        Deployment == EDeploymentView::CardActionB || Deployment == EDeploymentView::FollowingDrawResult;
+    const bool bCardAction = bPlayerB ? Deployment == EDeploymentView::CardActionB : Deployment == EDeploymentView::CardAction;
     if (!View.Setup496 || !StandardTerrain(View) || !View.bHasSession || View.bHandoffPending ||
         View.LastHttpStatus != 200 || View.bCanReconcile ||
         !View.ViewerPlayerId.Equals(bPlayerB ? TEXT("player-b") : TEXT("player-a"), ESearchCase::CaseSensitive) ||
@@ -1034,8 +1035,8 @@ bool AlphaRows(const FLiveCoreState& View, bool bExpectDeep, bool bExpectVehicle
 // complete redeployment, then pre-battle, without moving. Advance Scouts and
 // inspect a reserve (0). After a Normal Move and a reserve hold, B declines
 // Fire Overwatch. A chooses the Scouts, then ends Shooting on the refreshed
-// list. B draws once and both players inspect the result (1). Tactical A draws
-// once and follows the issued card choices to the first Movement offer (2).
+// list. B draws, answers any When Drawn choices and shares the public result
+// with A (1). Tactical A follows the issued choices to the first Movement offer (2).
 struct FReserveRoute
 {
     enum class EStep
@@ -1056,7 +1057,7 @@ struct FReserveRoute
         SelectedDeepA, OverwatchA, OverwatchB, RefreshOverwatchB,
         ShootingB, RefreshShootingB, ShootingA, RefreshShootingA,
         ShotTypeA, WatchTypeB, ReturnTypeA, RemainingShooterA, EndedA, RefreshEndedA, CommandB, RefreshCommandB,
-        FollowingDrawB, RefreshFollowingDrawB, FollowingDrawA, RefreshFollowingDrawA
+        FollowingDrawB, RefreshFollowingDrawB, FollowingDrawA, RefreshFollowingDrawA, MaskedWhenA, ReturnWhenB
     };
     EStep Step = EStep::Start;
     int32 Posts = 0, Metadata = 0, Projections = 0;
@@ -1075,7 +1076,7 @@ struct FReserveRoute
     TArray<FSelection496> GuardAnswers;
     ECardView PublicCardView = ECardView::Unknown;
     FString TargetObjective, BeaconUnit;
-    int32 Kept = 0, Declined = 0, LastPostsB = 0, TurnPosts = 0;
+    int32 Kept = 0, Declined = 0, LastPostsB = 0, TurnPosts = 0, FollowingAnswers = 0;
     bool bMandatoryRedraw = false, bMaskedB = false;
     TSharedPtr<FLiveCoreSession> ReceiptClient;
     FString InvalidId, InvalidBody, Diagnostic;
@@ -1501,7 +1502,8 @@ struct FReserveRoute
         const bool bEndedA = Step == EStep::EndedA || Step == EStep::RefreshEndedA;
         const bool bDrawingB = Step == EStep::CommandB || Step == EStep::RefreshCommandB;
         const bool bFollowingReceipt = Step == EStep::FollowingDrawB || Step == EStep::RefreshFollowingDrawB;
-        const bool bFollowingResult = bFollowingReceipt || Step == EStep::FollowingDrawA || Step == EStep::RefreshFollowingDrawA;
+        const bool bFollowingResult = bFollowingReceipt || Step == EStep::FollowingDrawA || Step == EStep::RefreshFollowingDrawA ||
+            Step == EStep::MaskedWhenA || Step == EStep::ReturnWhenB;
         const bool bCommandB = bEndedA || bDrawingB || bFollowingResult;
         const bool bReceipt = Step == EStep::HiddenB || Step == EStep::RemainingA || Step == EStep::DeployA ||
             Step == EStep::PlacementB || Step == EStep::PlacedB || Step == EStep::RefreshPlacedB ||
@@ -1518,7 +1520,9 @@ struct FReserveRoute
         const bool bConsecutive = bStationary || bPath || Step == EStep::OverwatchA || bEndedA ||
             (Step == EStep::DeployA && bCorrectB) ||
             (Step == EStep::SelectedA && bCompleteNow && PlacedAlpha.Num() == 2);
-        const int32 Accepted = bMoved ? 3 : bReceipt ? (bConsecutive ? 2 : 1) : 0;
+        // The first private handoff clears B's draw receipt. Later answers stay on B.
+        const int32 Accepted = bFollowingReceipt && FollowingAnswers > 0 ? FollowingAnswers :
+            bMoved ? 3 : bReceipt ? (bConsecutive ? 2 : 1) : 0;
         if (!Test.TestTrue(TEXT("Each read and command matches this viewer's expected requests and receipt"),
             Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections &&
             View.AcceptedActionCount == Accepted && View.bLastCommandHasOutcome == bReceipt &&
@@ -1553,7 +1557,8 @@ struct FReserveRoute
             Step == EStep::ReturnDrawnA || Step == EStep::ReopenDrawnA || Step == EStep::ResumeDrawnA ||
             Step == EStep::TargetedA || Step == EStep::RefreshTargetedA;
         const bool bBattleB = Step == EStep::PassedB || Step == EStep::RefreshBattleB || bDrawnB ||
-            Step == EStep::WatchMoveB || bResponding || bShootingB || Step == EStep::WatchTypeB || bDrawingB || bFollowingReceipt;
+            Step == EStep::WatchMoveB || bResponding || bShootingB || Step == EStep::WatchTypeB || bDrawingB ||
+            bFollowingReceipt || Step == EStep::ReturnWhenB;
         const bool bBattle = bBattleB || bDrawn || TurnPosts > 0 || Step == EStep::BattleA ||
             Step == EStep::RefreshBattleA || Step == EStep::ReopenBattleA;
         const bool bAlphaPlaced = Step == EStep::AlphaPlaced || Step == EStep::RefreshAlpha ||
@@ -1596,9 +1601,11 @@ struct FReserveRoute
         const bool bPrivateCard = CardView == ECardView::PrivateA;
         const bool bOrders = CardView == ECardView::Orders;
         const bool bReplacement = CardView == ECardView::Replacement;
-        const auto Deployment = bFollowingResult ? EDeploymentView::FollowingDrawResult : bCommandB ? EDeploymentView::DrawB :
+        const bool bWhenB = bFollowingResult && bB && Same(View.RequestType, WhenDrawn);
+        const auto Deployment = bWhenB || bTarget ? EDeploymentView::CardActionB :
+            bFollowingResult ? EDeploymentView::FollowingDrawResult : bCommandB ? EDeploymentView::DrawB :
             bOverwatch ? EDeploymentView::FireOverwatch : bShooting ? EDeploymentView::Shooting :
-            bPath ? EDeploymentView::MovementPathA : bTarget ? EDeploymentView::TargetB :
+            bPath ? EDeploymentView::MovementPathA :
             bPrivateCard || bOrders || bReplacement ? EDeploymentView::CardAction :
             bDrawn ? EDeploymentView::DrawnMovement : bBattle && bTacticalA ? EDeploymentView::DrawA :
             bBattle ? EDeploymentView::Movement : bPrebattleB ? EDeploymentView::PrebattleB :
@@ -1627,7 +1634,7 @@ struct FReserveRoute
                 Posts == (bCompleteNow ? 3 : 4) + (bSelecting ? 0 : 1) + (bPlaced ? 1 : 0) +
                     2 * PlacedAlpha.Num() + (bSelectedA ? 1 : 0) + Rejected + Completions + (bDrawn ? 1 : 0) +
                     Kept + int32(bTargeted) + int32(bBeaconSelected) + GuardAnswers.Num() + Declined + TurnPosts +
-                    int32(bShooting || bCommandB) + int32(bFollowingResult)))
+                    int32(bShooting || bCommandB) + int32(bFollowingResult) + FollowingAnswers))
             { return Stop(); }
             if (Step == EStep::DeployA)
             {
@@ -1687,7 +1694,7 @@ struct FReserveRoute
                     Step == EStep::ReviewPathA || Step == EStep::MovedA || Step == EStep::SelectedDeepA ||
                     Step == EStep::OverwatchA || Step == EStep::OverwatchB || Step == EStep::ShootingB || Step == EStep::ShootingA ||
                     Step == EStep::ShotTypeA || Step == EStep::WatchTypeB || Step == EStep::RemainingShooterA ||
-                    Step == EStep::EndedA || Step == EStep::CommandB || Step == EStep::FollowingDrawA;
+                    Step == EStep::EndedA || Step == EStep::CommandB || Step == EStep::FollowingDrawA || Step == EStep::MaskedWhenA;
                 // Successive masked deliveries can show changed cards at the
                 // same visible revision. B already saw its own Target receipt.
                 const bool bSawTacticalCommand = Step == EStep::FollowingDrawB || Step == EStep::DrawnA || Step == EStep::TargetedB ||
@@ -1940,21 +1947,56 @@ struct FReserveRoute
                     }
                     if (bFollowingResult)
                     {
-                        // Only the cards are public across viewers. Capture each viewer's
-                        // prompt separately. Do not predict which decision follows the draw.
-                        const FString ActiveSummary = TEXT("Player B's active Tactical missions\n") + FString::Join(DrawnTitles, TEXT("\n"));
+                        // Compare public cards across viewers, never their private request aliases.
+                        const FString ActiveSummary = TEXT("Player B's active Tactical missions\n") +
+                            (DrawnTitles.IsEmpty() ? FString(TEXT("None")) : FString::Join(DrawnTitles, TEXT("\n")));
                         FString Suffix = FollowingSummary;
                         const bool bListed = Suffix.RemoveFromStart(ActiveSummary, ESearchCase::CaseSensitive) &&
-                            (Suffix.IsEmpty() || (Suffix.RemoveFromStart(TEXT("\nDiscarded: "), ESearchCase::CaseSensitive) &&
-                                !Suffix.IsEmpty() && !Suffix.Contains(TEXT("\n"))));
-                        if (!Test.TestTrue(TEXT("B's public titles and any discards persist without a private selection or live control"),
-                            !DrawnTitles.IsEmpty() && bListed && Same(View.OpeningTacticalSummary(), FollowingSummary) &&
+                            (Suffix.IsEmpty() ? !DrawnTitles.IsEmpty() :
+                                Suffix.RemoveFromStart(TEXT("\nDiscarded: "), ESearchCase::CaseSensitive) &&
+                                !Suffix.IsEmpty() && !Suffix.Contains(TEXT("\n")));
+                        if (!Test.TestTrue(TEXT("Both viewers can inspect B's authoritative active and discarded missions"),
+                            bListed && Same(View.OpeningTacticalSummary(), FollowingSummary) &&
                             View.TemptingObjective496().IsEmpty() &&
                             View.BeaconUnit496().IsEmpty() && View.GuardChoices496().IsEmpty() &&
                             FollowingPhase.StartsWith(TEXT("battle / "), ESearchCase::CaseSensitive) &&
-                            View.DecisionPresentation == Presentation::PrebattleComplete && NoChoice(View) && !LiveButton &&
                             Prompt->Title && *Prompt->Title && Prompt->Detail && *Prompt->Detail && Warhammer::LiveCore::CanInspect(View)))
                         { return Stop(); }
+                        if (bWhenB)
+                        {
+                            int32 ChoiceIndex = INDEX_NONE;
+                            const bool bNew = Step == EStep::FollowingDrawB;
+                            if (!Test.TestTrue(TEXT("B alone receives fresh buttons for the issued When Drawn answers"),
+                                (bNew || Step == EStep::ReturnWhenB) && LiveButton && LiveButton == View.OpeningKeepOffer &&
+                                LiveButton != PreviousOffer && CardRequestsB.Matches(View, bNew) &&
+                                WhenDrawnRows496(View, Prompt.GetValue(), ChoiceIndex))) { return Stop(); }
+                            const FString Choice = View.Options[ChoiceIndex == INDEX_NONE ? 0 : ChoiceIndex].Id;
+                            Client->SubmitOption(Choice);
+                            if (!Test.TestTrue(TEXT("A bare ID cannot answer B's current or rebound private request"),
+                                !View.bBusy && View.Error.IsEmpty() && LiveButton == View.OpeningButtonOffer() &&
+                                Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections &&
+                                (bNew || Same(PreviousChoice, Choice)))) { return Stop(); }
+                            if (bNew && FollowingAnswers == 0)
+                            {
+                                // Exercise the curtain and rebind once. Each subsequent
+                                // request comes directly from the preceding command's read.
+                                PreviousOffer = LiveButton;
+                                PreviousChoice = Choice;
+                                return Handoff(EStep::MaskedWhenA, TEXT("player-a"));
+                            }
+                            ++FollowingAnswers;
+                            return Submit(EStep::FollowingDrawB, *Choice);
+                        }
+                        if (!Test.TestTrue(TEXT("Masked and unsupported prompts have no request alias or controls"),
+                            Step != EStep::ReturnWhenB && !Same(Prompt->Title, TEXT("When Drawn")) &&
+                            View.DecisionPresentation == Presentation::PrebattleComplete && NoChoice(View) && !LiveButton))
+                        { return Stop(); }
+                        if (Step == EStep::MaskedWhenA)
+                        {
+                            if (!Test.TestTrue(TEXT("A sees only B's private decision notice"),
+                                CardPrompt496(Prompt.GetValue(), false, false))) { return Stop(); }
+                            return Handoff(EStep::ReturnWhenB, TEXT("player-b"));
+                        }
                         if (Step == EStep::FollowingDrawB || Step == EStep::FollowingDrawA)
                         {
                             FollowingTitle = Prompt->Title;
@@ -2146,7 +2188,8 @@ struct FReserveRoute
                         if (Step != EStep::ReturnMoveA) { return Handoff(EStep::WatchMoveB, TEXT("player-b")); }
                     }
                     const int32 ExpectedAccepted = bCompleteNow ?
-                        16 + CardRequestsA.Requests.Num() + CardRequestsB.Requests.Num() : bCorrectB ? 26 : 16;
+                        16 + CardRequestsA.Requests.Num() + CardRequestsB.Requests.Num() :
+                        bCorrectB ? 26 + CardRequestsB.Requests.Num() : 16;
                     Client->Shutdown();
                     if (!Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
@@ -2155,8 +2198,8 @@ struct FReserveRoute
                         Network.Metadata == Metadata && Network.Projections == Projections)) { return true; }
                     if (bCorrectB)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("DrawB496 accepted=%d metadata=%d projections=%d"),
-                            ExpectedAccepted, Network.Metadata, Network.Projections));
+                        Test.AddInfo(FString::Printf(TEXT("WhenB496 answered=%d accepted=%d metadata=%d projections=%d"),
+                            FollowingAnswers, ExpectedAccepted, Network.Metadata, Network.Projections));
                     }
                     if (bTacticalA)
                     {
