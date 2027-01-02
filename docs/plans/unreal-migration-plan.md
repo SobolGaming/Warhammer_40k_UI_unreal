@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 1053, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1054, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-PATH — Normal Move on Core 49.6
+
+On `codex/p2-normal-move-496`, extend [Movement selection](#p2-move--movement-choices-and-remain-stationary) through the standard player preset’s issued Normal Move and model paths. Advance, other movement modes, reserve arrival, disembark and Shooting commands are outside this PR.
+
+- [ ] Show the issued Normal Move for a supported deployed unit. Bind the exact viewer, actor, selected unit, action, request and proposal. Leave unsupported modes clearly unavailable. Preserve Remain Stationary and the waiting player’s authorized view.
+- [ ] Reuse the path editor and advisory previews. Use Core’s member identities, starting poses, dimensions and constraints. Preserve submitted waypoint order and allow review, edit and cancellation. No fixture-sized limit or client ruling on distance, legality or successor.
+- [ ] Confirm once with the typed proposal. Preserve the original command for uncertain recovery. Check stale controls, malformed proposals, refusal and correction, handoff and refresh. Verify Core’s returned poses without changing other models or losing cards, balances, terrain or objectives. Verify both players and the next issued request.
+
+### Normal Move verification
+
+**Frontier slot 44 on parent `60e93f7bf36ae0b5bd461a373a788196ff50e5e4`.** Expand for the new write and recovery risk. Next scheduled expansion is slot 45. Use [frontier test selection](#choose-complementary-games).
+
+- [ ] Freeze the runtime commit, obtain fresh independent CODE and requirements reviews, build Development Editor and run focused path, recovery, viewer and terrain checks. Verify discovery, Slate, Unit and Camera, launcher, transport controls and [ordered histories](../development/history-discovery.md#commands). Record counts, elapsed cost, regression fixes and exclusions.
+- [ ] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` on separate 49.6.0 games, extending an existing route through an actual move. Keep the delayed observer, timeout and legacy smokes. Build the Windows package and check Resources, Managed, Attach, 49.5, 49.4 and the default from the verified [current installation](#windows-playtest-slot). Linux remains untested.
+- [ ] **P2-PATH496-V1, required before merge.** Codex performs this visible check only after screen release. No owner retest is required. Use Windows x64 UE 5.8.3 with the reviewed runtime commit of this branch, [Core 49.6.0 preparation](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` and loopback. Follow the [complete Editor, package and fixed installation instructions](../development/p2-selection-496.md#prepare-and-compile), setting both `$expectedSource` values to the tested runtime commit with a new copy label. Run the [fresh PowerShell launch block](../development/p2-outcome-496.md#build-and-verify) with that receipt and Managed. Record the physical path, hash, captures, responses, positions, next prompt and normal shutdown. One game window, up to ten minutes.
+
+1. Create a game with Fixed Assassination and Bring It Down for A, Tactical for B. Capture the [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve the vehicle and Deep Strike. Place [B then A Scouts](../development/p2-selection-496.md#scout-positions). Complete both redeploy and pre-battle passes. Use Hand off and Ready for each player change.
+2. As A inspect the five deployed Scouts, select the unit and choose Normal Move once. Refresh and check the issued starting positions. Hand off to B and check the opaque curtain, unchanged board and absence of A’s editor. Return to A.
+3. For the specified deployment, move each Scout half an inch toward lower X with unchanged Y and facing. Review the path previews, edit and review again. Confirm once. Check HTTP 200, the actual next request, all five updated positions, the five untouched opponents, four unplaced models, cards and points. Refresh both players, capture final terrain and close. Investigate any refusal and record the actual outcome.
 
 ## P2-MOVE — Movement choices and Remain Stationary
 
