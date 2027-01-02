@@ -950,7 +950,7 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
                 Ids.Add(FString::Printf(TEXT(R"("%s")"), Unit));
                 Options.Add(FString::Printf(TEXT(R"({"option_id":"%s","label":"%s",
                     "payload":{"unit_instance_id":"%s"}})"), Unit, bMovementB || FString(Unit) == MoveScouts ?
-                    TEXT("CORE Intercessor-like Infantry") : FString(Unit) == MoveVehicle ?
+                    (Round > 1 ? TEXT("Infantry detail") : TEXT("CORE Intercessor-like Infantry")) : FString(Unit) == MoveVehicle ?
                     TEXT("CORE Vehicle Monster") : TEXT("CORE Deep Strike Unit"), Unit));
             };
             if (bMovementB) { Shooter(BetaScouts); }
@@ -962,12 +962,13 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
                     Shooter(Unit);
                 }
             }
-            // Exercise completion in the middle as well as at the end.
+            // The same unit can return with a different label and row order.
+            const int32 EndIndex = Round > 1 ? 0 : 1;
             Options.Insert(FString::Printf(TEXT(R"({"option_id":"complete_shooting_phase","label":"Complete Shooting Phase","payload":{
                 "submission_kind":"complete_shooting_phase","game_id":"@game","battle_round":1,"phase":"shooting",
                 "active_player_id":"@actor","phase_body_status":"shooting_phase_complete",
-                "skipped_unit_ids":[%s]}})"), *FString::Join(Ids, TEXT(","))), 1);
-            Ids.Insert(TEXT(R"("complete_shooting_phase")"), 1);
+                "skipped_unit_ids":[%s]}})"), *FString::Join(Ids, TEXT(","))), EndIndex);
+            Ids.Insert(TEXT(R"("complete_shooting_phase")"), EndIndex);
             for (const auto& Id : Ids)
             { Refs.Add(FString::Printf(TEXT(R"({"reference_kind":"decision_option","reference_id":%s})"), *Id)); }
         }
@@ -1493,6 +1494,8 @@ struct FSetupSnapshot
     // request and projection identities remain specific to each delivery.
     int32 Round = 1;
     const TCHAR* ReserveAction = nullptr;
+    // A declaration reuses the selection source from its viewer's shooting type.
+    int32 DeclarationSourceRevision = 0;
     void AnswerGuard(const TCHAR* Id)
     {
         Pair = Hand();
@@ -1747,7 +1750,8 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
         const bool bDrawnB = View.Next == EAfterPlacement496::DrawnB;
         const auto Owner = bDrawnB ? EDrawOwner::B : EDrawOwner::A;
         using Step = EAfterPlacement496;
-        Status->SetStringField(TEXT("decision_type"), View.Next == Step::MissionB ? TEXT("start_mission_action") :
+        Status->SetStringField(TEXT("decision_type"), View.DeclarationSourceRevision ? TEXT("submit_shooting_declaration") :
+            View.Next == Step::MissionB ? TEXT("start_mission_action") :
             View.Next == Step::FixedShooting || View.Next == Step::ShootingB ?
             TEXT("select_shooting_unit") :
             ShootingType496(View.Next) ? TEXT("select_shooting_type") :
@@ -1946,7 +1950,7 @@ static FString Setup(const FControl& Control, FSetupSnapshot View)
             auto ShooterSelection = View;
             ShooterSelection.Next = TurnB496(View.Next) ? EAfterPlacement496::ShootingB : EAfterPlacement496::FixedShooting;
             // Later rounds key these synthetic aliases by the delivery revision.
-            ShooterSelection.Revision -= 4;
+            ShooterSelection.Revision = View.DeclarationSourceRevision ? View.DeclarationSourceRevision : View.Revision - 4;
             Replace(TEXT("@shooter"), ShooterSelection.Alias());
             Replace(TEXT("@result"), *(TEXT("view-result-") + FString::ChrN(64, View.bB ? TEXT('7') : TEXT('6'))));
         }
@@ -1970,21 +1974,15 @@ static FString Setup(const FControl& Control, FSetupSnapshot View)
         for (const TCHAR* Player : {TEXT("player-a"), TEXT("player-b")})
         {
             const auto Ledger = FString::Printf(TEXT(R"("player_id":"%s","command_points":1,"transactions":[)"), Player);
-            const auto Grant = FString::Printf(TEXT(R"({"transaction_id":"grant-1-%s","player_id":"%s",
-                "battle_round":1,"amount":1,"cap_exempt":true,"source_kind":"command_phase_start",
-                "source_id":"gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a"})"), Player, Player);
-            auto Issued = Ledger + Grant;
-            if (TurnB496(View.Next) || View.Round > 1)
+            const int32 Grants = (View.Round - 1) * 2 + (TurnB496(View.Next) ? 2 : 1);
+            auto Issued = FString::Printf(TEXT(R"("player_id":"%s","command_points":%d,"transactions":[)"), Player, Grants);
+            for (int32 I = 0; I < Grants; ++I)
             {
-                Issued.ReplaceInline(TEXT(R"("command_points":1)"), TEXT(R"("command_points":2)"));
-                Issued += TEXT(",") + Grant.Replace(TEXT("grant-1-"), TEXT("grant-2-"))
-                    .Replace(TEXT("active-player-a"), TEXT("active-player-b"));
-            }
-            if (View.Round > 1)
-            {
-                Issued.ReplaceInline(TEXT(R"("command_points":2)"), TEXT(R"("command_points":3)"));
-                Issued += TEXT(",") + Grant.Replace(TEXT("grant-1-"), TEXT("grant-3-"))
-                    .Replace(TEXT("round-01"), TEXT("round-02")).Replace(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"));
+                if (I) { Issued += TEXT(","); }
+                Issued += FString::Printf(TEXT(R"({"transaction_id":"grant-%d-%s","player_id":"%s",
+                    "battle_round":%d,"amount":1,"cap_exempt":true,"source_kind":"command_phase_start",
+                    "source_id":"gw-11e-core-rules:command-phase:gain-core-cp:round-%02d:active-player-%s"})"),
+                    I + 1, Player, Player, 1 + I / 2, 1 + I / 2, I % 2 ? TEXT("b") : TEXT("a"));
             }
             Replace(*Ledger, *Issued);
         }
@@ -3166,19 +3164,64 @@ static bool CheckMissionStop496(FAutomationTestBase& Test, const FControl& Contr
 
 constexpr auto FinishShooting496 = TEXT("complete_shooting_phase");
 
+static int32 ShootingRow496(const FLiveCoreState& State, const TCHAR* Id)
+{
+    return State.Options.IndexOfByPredicate([&](const auto& Row) { return Row.Id.Equals(Id, ESearchCase::CaseSensitive); });
+}
+
+static bool SameModels496(const FLiveCoreState& State, const TArray<FLiveCoreModel>& Before)
+{
+    if (State.Models.Num() != Before.Num()) { return false; }
+    for (const auto& Model : Before)
+    {
+        const auto* Current = State.Models.FindByPredicate([&](const auto& Row)
+            { return Row.Id.Equals(Model.Id, ESearchCase::CaseSensitive); });
+        if (!Current || !Current->OwnerPlayerId.Equals(Model.OwnerPlayerId, ESearchCase::CaseSensitive) ||
+            !Current->PlacedUnitId.Equals(Model.PlacedUnitId, ESearchCase::CaseSensitive) ||
+            Current->PositionInches != Model.PositionInches || Current->FacingDegrees != Model.FacingDegrees) { return false; }
+    }
+    return true;
+}
+
+static bool ShootingActor496(const FLiveCoreState& State, const FSetupSnapshot& View)
+{
+    const auto* Player = View.bB ? TEXT("B") : TEXT("A");
+    return State.Error.IsEmpty() && State.Phase == TEXT("battle / shooting") && State.ViewerPlayerId == View.Viewer() &&
+        State.ProjectionRevision == View.Revision && State.RequestId.Equals(View.Alias(), ESearchCase::CaseSensitive) &&
+        State.PlayerHeader() == FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"), Player, View.Round, Player, Player) &&
+        State.FixedShootingOffer && State.FixedShootingOffer == State.OpeningButtonOffer() && !State.FixedMovementOffer;
+}
+
 static bool HasShooter496(const FLiveCoreState& State, const FSetupSnapshot& Shot)
 {
+    using namespace Warhammer::LiveCore;
     const auto* Squad = Shot.bB ? BetaScouts : MoveScouts;
+    const int32 Unit = ShootingRow496(State, Squad);
+    const int32 End = ShootingRow496(State, FinishShooting496);
+    if (Unit == INDEX_NONE || End == INDEX_NONE || State.Options.Num() != 2 ||
+        !State.Options[Unit].bShowShootingUnitId || !State.Options[Unit].OfferedUnit) { return false; }
+    const auto Members = FocusMembers(State, Unit);
+    for (const int32 Index : Members)
+    {
+        const auto& Model = State.Models[Index];
+        if (!Model.OwnerPlayerId.Equals(Shot.Viewer(), ESearchCase::CaseSensitive) ||
+            !Model.PlacedUnitId.Equals(Squad, ESearchCase::CaseSensitive) || FocusForModel(State, Index) != Unit) { return false; }
+    }
+    const auto& Skipped = State.Options[End].SkippedShootingUnitIds;
     const auto Prompt = State.SetupPrompt(true, false);
-    return State.Error.IsEmpty() && State.ViewerPlayerId == Shot.Viewer() && State.ProjectionRevision == Shot.Revision &&
-        State.RequestId == Shot.Alias() && State.RequestType == TEXT("select_shooting_unit") &&
-        State.PlayerHeader() == (Shot.bB ? TEXT("PLAYER B   /   R1   /   TURN B   /   ACT B") :
-            TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A")) &&
+    return ShootingActor496(State, Shot) && State.RequestType == TEXT("select_shooting_unit") &&
         Prompt && FString(Prompt->Title) == TEXT("Choose a shooting unit") &&
-        State.FixedShootingOffer && State.FixedShootingOffer == State.OpeningButtonOffer() && !State.FixedMovementOffer &&
-        State.Options.Num() == 2 && State.Options[0].bShowShootingUnitId && State.Options[0].OfferedUnit &&
-        State.Options[0].Id == Squad && State.HasAvailableOption(Squad) && Warhammer::LiveCore::FocusMembers(State, 0).Num() == 5 &&
-        State.Options[1].SkippedShootingUnitIds == TArray<FString>{Squad} && State.HasAvailableOption(FinishShooting496);
+        Members.Num() == 5 && State.HasAvailableOption(Squad) && State.HasAvailableOption(FinishShooting496) &&
+        Skipped.Num() == 1 && Skipped[0].Equals(Squad, ESearchCase::CaseSensitive);
+}
+
+static bool HasShootingType496(const FLiveCoreState& State, const FSetupSnapshot& Type)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    return ShootingActor496(State, Type) && State.RequestType == TEXT("select_shooting_type") &&
+        Prompt && FString(Prompt->Title) == TEXT("Choose a shooting type") &&
+        FString(Prompt->Detail).Equals(Type.bB ? BetaScouts : MoveScouts, ESearchCase::CaseSensitive) &&
+        State.HasAvailableOption(TEXT("normal")) && !State.HasAvailableOption(FinishShooting496);
 }
 
 // Both actors use the same command path, with independent source aliases for each viewer.
@@ -3189,7 +3232,7 @@ static bool SelectShooter496(FAutomationTestBase& Test, const FControl& Control,
     const auto& State = Client.GetState();
     const auto* Squad = Shooting.bB ? BetaScouts : MoveScouts;
     const auto* Opponent = Shooting.bB ? MoveScouts : BetaScouts;
-    const FString Case = FString(TEXT("Shooting / ")) + Shooting.Viewer() + TEXT(" / ");
+    const FString Case = FString::Printf(TEXT("Shooting / %s / R%d / "), Shooting.Viewer(), Shooting.Round);
     if (!Test.TestTrue(Case + TEXT("only the actor receives the issued shooter and explicit completion"),
         HasShooter496(State, Shooting) &&
         !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; }))) { return false; }
@@ -3204,10 +3247,10 @@ static bool SelectShooter496(FAutomationTestBase& Test, const FControl& Control,
     Client.SubmitOption(Opponent, State.FixedShootingOffer);
     auto& Edited = Access::MutableState(Client);
     const auto Original = State.Options;
-    Edited.Options[0].OfferedUnit->ModelIds.Add(MoveVehicle);
+    Edited.Options[ShootingRow496(State, Squad)].OfferedUnit->ModelIds.Add(MoveVehicle);
     Client.SubmitOption(Squad, State.FixedShootingOffer);
     Edited.Options = Original;
-    Edited.Options[1].SkippedShootingUnitIds = {Opponent};
+    Edited.Options[ShootingRow496(State, FinishShooting496)].SkippedShootingUnitIds = {Opponent};
     Client.SubmitOption(FinishShooting496, State.FixedShootingOffer);
     Edited.Options = Original;
     if (!Test.TestTrue(Case + TEXT("stale controls and forged membership or skip rows never submit"),
@@ -3222,44 +3265,48 @@ static bool SelectShooter496(FAutomationTestBase& Test, const FControl& Control,
     TSharedPtr<FJsonObject> Changed;
     Wire::FReadError Error;
     if (!Wire::ParseObject(TypeView, Changed, Error)) { return false; }
-    const auto Request = Changed->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Projection = Changed->GetObjectField(TEXT("projection"));
+    const auto Request = Projection->GetObjectField(TEXT("pending_decision"));
     const auto Data = Request->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
-    Data->SetStringField(TEXT("source_decision_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('9')));
-    if (!Submit(Client, Shooting, Type, Squad, TypeView, Shooting.Alias(),
-        {TypeView.Replace(Shooting.Alias(), Other.Alias()), DrawJson(Changed)})) { return false; }
-    const auto Prompt = State.SetupPrompt(true, false);
-    return Test.TestTrue(Case + TEXT("the selected unit receives Core's shooting types"),
-        State.FixedShootingOffer && State.FixedShootingOffer == State.OpeningButtonOffer() &&
-        State.RequestType == TEXT("select_shooting_type") && Prompt && FString(Prompt->Title) == TEXT("Choose a shooting type") &&
-        FString(Prompt->Detail) == Squad && State.HasAvailableOption(TEXT("normal")) && !State.HasAvailableOption(FinishShooting496));
+    TArray<FString> Rejected;
+    if (Shooting.Round > 1)
+    {
+        // Even after losing the first projection, the selection receipt binds this exact
+        // unit and source to one round. All three copies agree on the wrong round.
+        Rejected.Add(FString());
+        for (const auto& Row : {Projection, Request->GetObjectField(TEXT("payload")), Data})
+        { Row->SetNumberField(TEXT("battle_round"), Type.Round + 1); }
+    }
+    else
+    {
+        Rejected.Add(TypeView.Replace(Shooting.Alias(), Other.Alias()));
+        Data->SetStringField(TEXT("source_decision_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('9')));
+    }
+    Rejected.Add(DrawJson(Changed));
+    return Submit(Client, Shooting, Type, Squad, TypeView, Shooting.Alias(), Rejected) &&
+        Test.TestTrue(Case + TEXT("the selected unit receives Core's shooting types"), HasShootingType496(State, Type));
 }
 
-static bool RoundTwoStop496(const FLiveCoreState& State, const FSetupSnapshot& View, int32 VictoryA = 0)
+static bool RoundTwoDraw496(const FLiveCoreState& State, const FSetupSnapshot& View)
 {
-    const bool bDraw = View.Next == EAfterPlacement496::Battle;
     FString Detail(TEXT("Round 2   /   Player A   /   Read only"));
-    if (!View.bB)
-    {
-        Detail += bDraw ? TEXT("\nDraw tactical secondary missions   /   2") :
-            TEXT("\nCORE Intercessor-like Infantry   /   army-alpha:scout-redeploy-unit"
-                 "\nComplete Shooting Phase   /   complete_shooting_phase");
-    }
+    if (!View.bB) { Detail += TEXT("\nDraw tactical secondary missions   /   2"); }
     const auto Prompt = State.SetupPrompt(true, false);
     return State.Error.IsEmpty() && State.ViewerPlayerId == View.Viewer() && State.ProjectionRevision == View.Revision &&
         State.PlayerHeader() == (View.bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) &&
-        State.Phase == (bDraw ? TEXT("battle / command") : TEXT("battle / shooting")) &&
+        State.Phase == TEXT("battle / command") &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete && NoActions(State) &&
-        !State.OpeningButtonOffer() && Prompt && FString(Prompt->Title) == (bDraw ? TEXT("Command") : TEXT("Shooting")) &&
+        !State.OpeningButtonOffer() && Prompt && FString(Prompt->Title) == TEXT("Command") &&
         FString(Prompt->Detail).Equals(Detail, ESearchCase::CaseSensitive) && State.MissionSummary == View.RevealedMissions() &&
-        State.PublicPoints && State.PublicPoints->Revision == View.Revision && State.PublicPoints->VictoryA == VictoryA &&
+        State.PublicPoints && State.PublicPoints->Revision == View.Revision && !State.PublicPoints->VictoryA &&
         !State.PublicPoints->VictoryB && State.TerrainAreas.Num() == 16 && State.Objectives.Num() == 6;
 }
 
-static bool RoundBoard496(const FLiveCoreState& State, const FSetupSnapshot& View)
+static bool RoundBoard496(const FLiveCoreState& State, const FSetupSnapshot& View, int32 Balance = 3)
 {
     return State.Error.IsEmpty() && State.ViewerPlayerId == View.Viewer() && State.ProjectionRevision == View.Revision &&
         State.MissionSummary == View.RevealedMissions() && State.PublicPoints && State.PublicPoints->Revision == View.Revision &&
-        State.PublicPoints->CommandA == 3 && State.PublicPoints->CommandB == 3 &&
+        State.PublicPoints->CommandA == Balance && State.PublicPoints->CommandB == Balance &&
         State.PublicPoints->VictoryA == 3 && State.PublicPoints->VictoryB == 0 &&
         State.TerrainAreas.Num() == 16 && State.Objectives.Num() == 6 && State.Models.Num() == 10 && State.UnplacedModelCount == 4 &&
         State.BeaconUnit496() == (View.bB ? BetaScouts : TEXT("")) &&
@@ -3290,7 +3337,7 @@ static bool RecurringUnits496(const FLiveCoreState& State, const FSetupSnapshot&
 // Open the recurring list without any earlier handoff. A newer revision alone
 // cannot promote an old round, even if the request ID has never been seen.
 static bool CheckRecurringAttach496(FAutomationTestBase& Test, const FControl& Control, FSetupSnapshot Earlier,
-    const FSetupSnapshot& Movement, const FString& Header, const FString& Body)
+    const FSetupSnapshot& View, const FString& Header, const FString& Body)
 {
     TArray<FOpenRequestAttempt> Reads;
     auto Client = MakeShared<FLiveCoreSession>(Launch);
@@ -3298,14 +3345,23 @@ static bool CheckRecurringAttach496(FAutomationTestBase& Test, const FControl& C
     const auto& State = Client->GetState();
     const auto Open = [&](const FString& Projection)
     {
-        Client->OpenExistingSession(Endpoint, Control.Id, Movement.Viewer());
+        Client->OpenExistingSession(Endpoint, Control.Id, View.Viewer());
         return Access::Respond(Client.Get(), 200, Header) && NoActions(State) && Access::Respond(Client.Get(), 200, Projection);
     };
-    if (!Test.TestTrue(TEXT("Movement / a fresh attachment requires the exact Round 2 checkpoint"),
-        Open(Body.Replace(*Movement.Digest(), *Earlier.Digest())) && !State.Error.IsEmpty() && !State.bHasSession &&
-        NoActions(State) && Open(Body) && RecurringUnits496(State, Movement))) { return false; }
+    const bool bShooting = View.Next == EAfterPlacement496::ShootingB;
+    const FString Case = bShooting ? TEXT("Shooting / ") : TEXT("Movement / ");
+    if (!Test.TestTrue(Case + TEXT("a fresh attachment requires the exact Round 2 checkpoint"),
+        Open(Body.Replace(*View.Digest(), *Earlier.Digest())) && !State.Error.IsEmpty() && !State.bHasSession &&
+        NoActions(State) && Open(Body) && (bShooting ? HasShooter496(State, View) && RoundBoard496(State, View, 4) :
+            RecurringUnits496(State, View)))) { return false; }
+    if (bShooting)
+    {
+        return Test.TestTrue(Case + TEXT("a fresh shooter offer has no receipt or automatic command"),
+            !State.bLastCommandHasOutcome && !Reads.ContainsByPredicate([](const auto& Read)
+            { return Read.bMutation || Read.bAdministrator; }));
+    }
     const auto Retired = State.OpeningButtonOffer();
-    Earlier.Revision = Movement.Revision + 1;
+    Earlier.Revision = View.Revision + 1;
     Client->Refresh();
     if (!Test.TestTrue(TEXT("Movement / a later header cannot restore an earlier round"),
         Access::Respond(Client.Get(), 200, Delivery(Control, Earlier)) &&
@@ -3317,10 +3373,14 @@ static bool CheckRecurringAttach496(FAutomationTestBase& Test, const FControl& C
         !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
 }
 
+// Defined alongside the shared Shooting declaration fixture below.
+static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& Control, TArray<FOpenRequestAttempt>& Attempts,
+    const FSetupSnapshot& Shooting, const FSetupSnapshot& Type, FHandView496 Board, FSubmit496 Submit);
+
 // The pinned game issues both ordinary and reserve actions on the same
 // turn. Each step names a recorded fixture, not an inferred successor.
 static bool CheckRecurringMovement496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
-    TArray<FOpenRequestAttempt>& Attempts, FSetupSnapshot Units, FHandView496 Board, FSubmit496 Submit)
+    TArray<FOpenRequestAttempt>& Attempts, FSetupSnapshot Units, FHandView496 Board, FSubmit496 Submit, FSetupSnapshot& Following)
 {
     using Step = EAfterPlacement496;
     const auto& State = Client.GetState();
@@ -3398,21 +3458,52 @@ static bool CheckRecurringMovement496(FAutomationTestBase& Test, const FControl&
     const auto Receipt = Delivery(Control, Shooting, EReply::Accepted, Command.CommandId, Reaction.Cursor())
         .Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision"));
     Attempts.Reset();
-    if (!Test.TestTrue(TEXT("Round 2 / B sees the public Shooting boundary without A's labels"),
+    if (!Test.TestTrue(TEXT("Round 2 / B receives the decline result without A's Shooting controls"),
         Access::Respond(Client, 200, Receipt) && State.bLastCommandAccepted && NoActions(State) &&
-        Access::Respond(Client, 200, Board(Shooting)) && RoundBoard496(State, Shooting) && RoundTwoStop496(State, Shooting, 3) &&
+        Access::Respond(Client, 200, Board(Shooting)) && RoundBoard496(State, Shooting) &&
+        State.Phase == TEXT("battle / shooting") && NoActions(State) && !State.OpeningButtonOffer())) { return false; }
+    const auto Waiting = State.SetupPrompt(true, false);
+    if (!Test.TestTrue(TEXT("Round 2 / B sees only the Shooting handoff and verified round"),
+        State.PlayerHeader() == TEXT("PLAYER B   /   R2") && Waiting && FString(Waiting->Title) == TEXT("Shooting") &&
+        FString(Waiting->Detail) == TEXT("Hand off to Player A for Shooting.") &&
         Client.BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
     Shooting.bB = false;
     Shooting.Revision += 5;
+    const auto Header = Delivery(Control, Shooting);
+    const auto Body = Board(Shooting);
+    TSharedPtr<FJsonObject> Wrong;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Body, Wrong, Error)) { return false; }
+    const auto Request = Wrong->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    for (const auto& Row : Request->GetArrayField(TEXT("options")))
+    {
+        if (Row->AsObject()->GetStringField(TEXT("option_id")) == MoveScouts)
+        { Row->AsObject()->GetObjectField(TEXT("payload"))->SetStringField(TEXT("unit_instance_id"), BetaScouts); }
+    }
     Client.ContinuePlayerHandoff();
-    if (!Test.TestTrue(TEXT("Round 2 / A can inspect the issued Shooting rows without B's history or control"),
-        Access::Respond(Client, 200, Delivery(Control, Shooting)) && Access::Respond(Client, 200, Board(Shooting)) &&
-        !State.bLastCommandHasOutcome && RoundBoard496(State, Shooting) && RoundTwoStop496(State, Shooting, 3))) { return false; }
+    if (!Test.TestTrue(TEXT("Round 2 / a matching infantry label cannot authorize another unit ID"),
+        Access::Respond(Client, 200, Header) && Access::Respond(Client, 200, DrawJson(Wrong)) &&
+        !State.Error.IsEmpty() && DisplayClearedForHandoff(State))) { return false; }
+    Client.ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Round 2 / A receives the same unit by ID without B's history or control"),
+        Access::Respond(Client, 200, Header) && Access::Respond(Client, 200, Body) &&
+        !State.bLastCommandHasOutcome && RoundBoard496(State, Shooting) && HasShooter496(State, Shooting))) { return false; }
+    if (!Test.TestTrue(TEXT("Round 2 / the reordered rows display the new label and exact skipped ID"),
+        State.FiniteOptionLabel(0).Equals(FString(TEXT("End Shooting and skip 1 unit\n")) + MoveScouts, ESearchCase::CaseSensitive) &&
+        State.FiniteOptionLabel(1).Equals(FString(TEXT("Infantry detail\n")) + MoveScouts, ESearchCase::CaseSensitive))) { return false; }
     Client.SubmitOption(MoveScouts, Earlier);
     Client.SubmitOption(FinishShooting496);
-    return Test.TestTrue(TEXT("Round 2 / inspecting Shooting cannot submit a command"),
-        NoActions(State) && Access::PendingBody(Client).IsEmpty() &&
-        !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
+    auto Type = Shooting;
+    if (!SelectShooter496(Test, Control, Client, Attempts, Shooting, Body, Board, Submit, Type) ||
+        !Test.TestTrue(TEXT("Round 2 / the selected unit retains the board, cards and ledger"), RoundBoard496(State, Type)))
+    { return false; }
+    if (!CheckDeclarationStop496(Test, Control, Attempts, Shooting, Type, Board, Submit)) { return false; }
+    Following = Type;
+    Following.Next = Step::TacticalMovementB;
+    Following.Revision += 42;
+    return Submit(Client, Type, Following, TEXT("normal"), Board(Following), nullptr, {}) &&
+        Test.TestTrue(TEXT("Round 2 / A sees B's Movement handoff and the new balances"),
+            NoActions(State) && RoundBoard496(State, Following, 4) && State.Phase == TEXT("battle / movement"));
 }
 
 // Reconnect to the other Shooting choice with A's Fixed pair and B's
@@ -3438,7 +3529,8 @@ static bool CheckShootingCompletion496(FAutomationTestBase& Test, const FControl
         if (View.Next == EAfterPlacement496::FixedReaction &&
             !AddOverwatch(Test, Control, ViewData, View.Alias(), View.bB ? TEXT('b') : TEXT('a'),
                 View.bB ? TEXT('e') : TEXT('d'), View.Round)) { return FString(); }
-        return AddAward496(ViewData, View.Round) ? DrawJson(Result) : FString();
+        // The original public award remains a Round 2 transaction on later views.
+        return AddAward496(ViewData, 2) ? DrawJson(Result) : FString();
     };
     auto Session = MakeShared<FLiveCoreSession>(Launch);
     Access::HoldRequests(Session.Get(), Attempts);
@@ -3451,6 +3543,7 @@ static bool CheckShootingCompletion496(FAutomationTestBase& Test, const FControl
         Access::Respond(Session.Get(), 200, ShotHeader) && Access::Respond(Session.Get(), 200, ShotBody) &&
         HasShooter496(State, Shot) && State.BeaconUnit496() == BetaScouts &&
         !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+    const auto InitialModels = State.Models;
     // A's first header could describe either round. A missing projection
     // cannot advance the verified Shooting checkpoint or trap Ready in Round 2.
     auto Waiting = Shot;
@@ -3523,8 +3616,41 @@ static bool CheckShootingCompletion496(FAutomationTestBase& Test, const FControl
     if (!Test.TestTrue(TEXT("Round 2 / previous Movement and Shooting buttons cannot submit the same unit ID"),
         FirstRoundButton && RecurringUnits496(State, Next) && Access::PendingBody(Session.Get()).IsEmpty() &&
         !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }))) { return false; }
-    return CheckRecurringAttach496(Test, Control, EarlierMovement, Next, Header, Movement) &&
-        CheckRecurringMovement496(Test, Control, Session.Get(), Attempts, Next, Board, Submit);
+    auto Following = Next;
+    if (!CheckRecurringAttach496(Test, Control, EarlierMovement, Next, Header, Movement) ||
+        !CheckRecurringMovement496(Test, Control, Session.Get(), Attempts, Next, Board, Submit, Following)) { return false; }
+
+    // B advanced on another device. Reopen and handoff must agree on exactly
+    // which squad is now offered, even though the old button names it too.
+    auto Later = Following;
+    Later.Next = EAfterPlacement496::ShootingB;
+    Later.bB = true;
+    Later.Revision += 12;
+    const auto LaterHeader = Delivery(Control, Later);
+    const auto LaterBody = Board(Later);
+    if (!CheckRecurringAttach496(Test, Control, Shot, Later, LaterHeader, LaterBody) ||
+        !Session->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
+    Session->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Round 2 / B receives the refreshed squad and private carrier without A's receipt"),
+        Access::Respond(Session.Get(), 200, LaterHeader) && Access::Respond(Session.Get(), 200, LaterBody) &&
+        HasShooter496(State, Later) && RoundBoard496(State, Later, 4) && SameModels496(State, InitialModels) &&
+        !State.bLastCommandHasOutcome)) { return false; }
+    Session->SubmitOption(BetaScouts, Button);
+    Session->SubmitOption(FinishShooting496, Button);
+    if (!Test.TestTrue(TEXT("Round 2 / neither old B control can answer the repeated unit request"),
+        Button && Button != State.OpeningButtonOffer() && Access::PendingBody(Session.Get()).IsEmpty() &&
+        !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+    auto Result = Later;
+    Result.Next = EAfterPlacement496::Battle;
+    ++Result.Round;
+    Result.Revision += 36;
+    const auto Final = Board(Result);
+    return Submit(Session.Get(), Later, Result, FinishShooting496, Final, nullptr,
+            {Final.Replace(*Result.Digest(), *Later.Digest())}) &&
+        Test.TestTrue(TEXT("Round 3 / exact completion replay restores B's waiting view with every original model"),
+            NoActions(State) && RoundBoard496(State, Result, 5) && SameModels496(State, InitialModels) &&
+            State.Phase == TEXT("battle / movement") && State.PlayerHeader() == TEXT("PLAYER B   /   R3") &&
+            State.OpeningTacticalSummary().Equals(History, ESearchCase::CaseSensitive));
 }
 
 // Reuse each viewer's immutable card and payment records across Movement,
@@ -3608,18 +3734,10 @@ static bool CheckFollowingMovement496(FAutomationTestBase& Test, const FControl&
     const auto HistoryB = State.OpeningTacticalSummary();
     const auto Unchanged = [&](bool bViewerB, int32 Balance = 1)
     {
-        if (State.Models.Num() != Before.Num() || State.UnplacedModelCount || !State.PublicPoints ||
-            State.PublicPoints->CommandA != Balance || State.PublicPoints->CommandB != Balance ||
-            State.PublicPoints->VictoryA || State.PublicPoints->VictoryB ||
-            !State.OpeningTacticalSummary().Equals(bViewerB ? HistoryB : HistoryA, ESearchCase::CaseSensitive))
-        { return false; }
-        for (const auto& Model : Before)
-        {
-            const auto* Current = State.Models.FindByPredicate([&](const auto& Row) { return Row.Id == Model.Id; });
-            if (!Current || Current->PositionInches != Model.PositionInches || Current->FacingDegrees != Model.FacingDegrees)
-            { return false; }
-        }
-        return true;
+        return SameModels496(State, Before) && !State.UnplacedModelCount && State.PublicPoints &&
+            State.PublicPoints->CommandA == Balance && State.PublicPoints->CommandB == Balance &&
+            !State.PublicPoints->VictoryA && !State.PublicPoints->VictoryB &&
+            State.OpeningTacticalSummary().Equals(bViewerB ? HistoryB : HistoryA, ESearchCase::CaseSensitive);
     };
     const auto Old = State.OpeningButtonOffer();
     Client.Refresh();
@@ -3727,21 +3845,21 @@ static bool CheckFollowingMovement496(FAutomationTestBase& Test, const FControl&
     if (!Submit(Client, Type, Draw, TEXT("normal"), WaitingDraw, Shot.Alias(),
         {WaitingDraw.Replace(TEXT("grant-3-"), TEXT("grant-2-")), WithMovedScouts(WaitingDraw, 180, {}, true)}) ||
         !Check(TEXT("B sees the new round and balances, both hands and only B's private history"),
-            RoundTwoStop496(State, Draw) && Unchanged(true, 2))) { return false; }
+            RoundTwoDraw496(State, Draw) && Unchanged(true, 2))) { return false; }
     Client.SubmitOption(TEXT("normal"), Normal);
     Client.SubmitOption(TEXT("draw"));
     Draw.bB = false;
     Draw.Revision += 8;
     const auto Drawing = Board(Draw);
     if (!Check(TEXT("A alone sees the issued draw label and count with no Round 2 controls"),
-        Handoff(Draw, Drawing) && RoundTwoStop496(State, Draw) && Unchanged(false, 2) &&
+        Handoff(Draw, Drawing) && RoundTwoDraw496(State, Draw) && Unchanged(false, 2) &&
         State.BeaconUnit496() == MoveScouts)) { return false; }
     Client.SubmitOption(TEXT("draw"), Normal);
     Client.Refresh();
     const auto DrawHeader = Delivery(Control, Draw);
     if (!Check(TEXT("refresh keeps the new round, hands and board without a stale or automatic command"),
         Access::Respond(Client, 200, DrawHeader) && Access::Respond(Client, 200, Drawing) &&
-        RoundTwoStop496(State, Draw) && Unchanged(false, 2) && Access::PendingBody(Client).IsEmpty() &&
+        RoundTwoDraw496(State, Draw) && Unchanged(false, 2) && Access::PendingBody(Client).IsEmpty() &&
         !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }))) { return false; }
 
     // A fresh attachment has no earlier turn to disambiguate the draw header.
@@ -3775,7 +3893,7 @@ static bool CheckFollowingMovement496(FAutomationTestBase& Test, const FControl&
         Attach(DrawJson(CorruptPayment)) && !Current.Error.IsEmpty() && !Current.bHasSession && NoActions(Current))) { return false; }
     return Check(TEXT("direct Round 2 attach rejects a changed checkpoint and restores only A's authorized history"),
         Attach(Drawing.Replace(*Draw.Digest(), *Type.Digest())) && !Current.Error.IsEmpty() && !Current.bHasSession &&
-        NoActions(Current) && Attach(Drawing) && RoundTwoStop496(Current, Draw) &&
+        NoActions(Current) && Attach(Drawing) && RoundTwoDraw496(Current, Draw) &&
         Current.OpeningTacticalSummary().Equals(HistoryA, ESearchCase::CaseSensitive) &&
         Current.PublicPoints->CommandA == 2 && Current.PublicPoints->CommandB == 2 && !Current.bLastCommandHasOutcome &&
         !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
@@ -4009,7 +4127,7 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
             if (!Access::Respond(Sender, 200, Delivery(Control, After))) { return false; }
         }
         const bool bReadOnly = (After.Round > 1 && After.Next == EAfterPlacement496::Battle && !After.bFixedA) ||
-            After.Next == EAfterPlacement496::MissionB ||
+            After.Next == EAfterPlacement496::MissionB || After.DeclarationSourceRevision ||
             (After.Next == EAfterPlacement496::DrawnB && After.Follow == EDrawStop::Target ? After.bB : !After.Acting());
         return Test.TestTrue(Case + TEXT(" displays the authenticated projection once"),
             Access::Respond(Sender, 200, Body) && Current.Error.IsEmpty() && !Current.bBusy && !Current.bUnknown &&
@@ -15701,7 +15819,7 @@ static bool CheckSkippedRound496(FAutomationTestBase& Test, const FControl& Cont
         return Test.TestTrue(Case + TEXT(" / recover on the same header with a fresh source"),
             Refresh(Fresh) && RoundBoard496(State, Later) &&
             (Later.Next == Step::FixedPath ? State.Deployment && State.RequestId == Later.Alias() :
-                NoActions(State) && State.Phase == TEXT("battle / shooting")) &&
+                HasShootingType496(State, Later)) &&
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
     };
     auto Earlier = Action;
@@ -18260,6 +18378,182 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
         FString(Prompt->Detail) == TEXT("Hand off to Player A to fire one to five Scout rifles or hold fire.") :
         State.DecisionPresentation == EView::ScoutDeclarationLimited &&
         FString(Prompt->Detail) == TEXT("This preview requires five eligible rifles. No shot has been declared.");
+}
+}
+
+namespace Profile496Tests
+{
+// Reuse only the matrix request. The 49.6 viewer supplies the selected unit,
+// original selection aliases, active checkpoint, hands and battlefield.
+static TSharedPtr<FJsonObject> DeclarationView496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Snapshot, FHandView496 Board)
+{
+    Wire::FReadError Error;
+    TSharedPtr<FJsonObject> Root;
+    const auto Fixture = BuildShotProjection(Test, Control, EScoutShot::Declaration, Snapshot.Revision, Snapshot.bB, false);
+    if (!Fixture || !Wire::ParseObject(Board(Snapshot), Root, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Type = View->GetObjectField(TEXT("pending_decision"));
+    const auto Source = Type->GetObjectField(TEXT("payload"));
+    const auto Request = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Proposal = Request->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    Request->SetField(TEXT("request_id"), Type->TryGetField(TEXT("request_id")));
+    Proposal->SetField(TEXT("request_id"), Type->TryGetField(TEXT("request_id")));
+    for (const auto* Key : {TEXT("battle_round"), TEXT("unit_instance_id"), TEXT("source_decision_request_id"),
+        TEXT("source_decision_result_id")})
+    { Proposal->SetField(Key, Source->TryGetField(Key)); }
+    Proposal->SetStringField(TEXT("ruleset_descriptor_hash"), Descriptor);
+    for (const auto& Value : Proposal->GetArrayField(TEXT("target_candidates")))
+    {
+        const auto Target = Value->AsObject();
+        Target->GetObjectField(TEXT("weapon_ability_selection_context"))->
+            SetField(TEXT("source_request_id"), Request->TryGetField(TEXT("request_id")));
+        Target->GetObjectField(TEXT("line_of_sight_witness"))->SetStringField(TEXT("ruleset_descriptor_hash"), Descriptor);
+    }
+    View->SetObjectField(TEXT("pending_decision"), Request);
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    return Root;
+}
+
+static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& Control, TArray<FOpenRequestAttempt>& Attempts,
+    const FSetupSnapshot& Shooting, const FSetupSnapshot& Type, FHandView496 Board, FSubmit496 Submit)
+{
+    auto Client = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Client.Get(), Attempts);
+    const auto& State = Client->GetState();
+    Client->OpenExistingSession(Endpoint, Control.Id, Type.Viewer());
+    if (!Test.TestTrue(TEXT("Declaration / reopen on the selected unit's shooting type"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Type)) && Access::Respond(Client.Get(), 200, Board(Type)) &&
+        HasShootingType496(State, Type) && RoundBoard496(State, Type))) { return false; }
+    const auto Before = State.Models;
+    const auto Normal = State.OpeningButtonOffer();
+    auto Actor = Type;
+    Actor.DeclarationSourceRevision = Shooting.Revision;
+    Actor.Revision += 3;
+    const auto Root = DeclarationView496(Test, Control, Actor, Board);
+    if (!Root) { return false; }
+    const auto Body = DrawJson(Root);
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    // Change just one copy, then both copies together at the accepted checkpoint.
+    const auto Drift = MakeShared<FJsonObject>(*Proposal);
+    Drift->SetStringField(TEXT("visibility_cache_key"), TEXT("los:fedcba9876543210"));
+    View->SetObjectField(TEXT("pending_proposal"), Drift);
+    TArray<FString> Rejected{FString(), DrawJson(Root)};
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    const auto Context = Proposal->GetArrayField(TEXT("target_candidates")).Last()->AsObject()->
+        GetObjectField(TEXT("weapon_ability_selection_context"));
+    Context->SetStringField(TEXT("source_request_id"), Shooting.Alias());
+    Rejected.Add(DrawJson(Root));
+    Context->SetStringField(TEXT("source_request_id"), Actor.Alias());
+    Proposal->SetStringField(TEXT("selected_shooting_type"), TEXT("assault"));
+    Rejected.Add(DrawJson(Root));
+    Proposal->SetStringField(TEXT("selected_shooting_type"), TEXT("normal"));
+    Proposal->SetStringField(TEXT("source_decision_request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('9')));
+    const auto WrongSource = DrawJson(Root);
+    Rejected.Add(WrongSource);
+    const auto Inspect = [&](const FLiveCoreState& Seen, const FSetupSnapshot& Snapshot, int32 Balance = 3)
+    {
+        const auto Prompt = Seen.SetupPrompt(true, false);
+        auto Detail = FString::Printf(TEXT("Round %d   /   Player A   /   Read only"), Snapshot.Round);
+        if (!Snapshot.bB) { Detail += FString(TEXT("\nShooting declaration   /   ")) + MoveScouts; }
+        return RoundBoard496(Seen, Snapshot, Balance) && SameModels496(Seen, Before) && NoActions(Seen) &&
+            Seen.PlayerHeader() == (Snapshot.bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) &&
+            Seen.Phase == TEXT("battle / shooting") && !Seen.BattleTurn && !Seen.OpeningButtonOffer() &&
+            Prompt && FString(Prompt->Title) == TEXT("Shooting") && FString(Prompt->Detail).Equals(Detail, ESearchCase::CaseSensitive);
+    };
+
+    // Another device can finish this selection or advance to a new one
+    // before the original unit command is recovered from the journal.
+    const auto OpeningHeader = Delivery(Control, Shooting);
+    const auto OpeningBody = Board(Shooting);
+    const auto Replay = [&](const FSetupSnapshot& Observed, int32 Balance, const FString& Invalid, const FString& Valid,
+        bool bSawType = false)
+    {
+        const auto Case = FString::Printf(TEXT("Declaration replay / R%d / %s header / "), Observed.Round,
+            bSawType ? TEXT("type") : TEXT("declaration"));
+        TArray<FOpenRequestAttempt> Reads;
+        auto Lost = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Lost.Get(), Reads);
+        const auto& Recovered = Lost->GetState();
+        Lost->OpenExistingSession(Endpoint, Control.Id, Shooting.Viewer());
+        if (!Test.TestTrue(Case + TEXT("start with the original unit selection"),
+            Access::Respond(Lost.Get(), 200, OpeningHeader) && Access::Respond(Lost.Get(), 200, OpeningBody) &&
+            HasShooter496(Recovered, Shooting))) { return false; }
+        const auto UnitButton = Recovered.OpeningButtonOffer();
+        Reads.Reset();
+        Lost->SubmitOption(MoveScouts, UnitButton);
+        const auto Sent = Access::PendingBody(Lost.Get());
+        const auto Latest = Delivery(Control, Observed);
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        if (!Test.TestTrue(Case + TEXT("newer metadata permits only the exact lost unit command to replay"),
+            Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && Access::UsesPlayerACredential(Lost.Get()) &&
+            Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
+            Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Shooting.Revision,
+                Shooting.Alias(), MoveScouts), ESearchCase::CaseSensitive) &&
+            Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && NoActions(Recovered) &&
+            Reconcile(Lost.Get(), Reads, false, bSawType ? Delivery(Control, Type) : Latest, true) &&
+            Access::UsesPlayerACredential(Lost.Get()) &&
+            Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+        const auto Journal = Delivery(Control, Type, EReply::Accepted, Command.CommandId, Shooting.Cursor());
+        if (!Test.TestTrue(Case + TEXT("reject the wrong selection source at the newer checkpoint"),
+            Access::Respond(Lost.Get(), 200, Journal) && Recovered.bLastCommandAccepted && Recovered.bBusy && NoActions(Recovered) &&
+            Reads.Num() == 2 && !Reads.Last().bMutation && Reads.Last().Path.EndsWith(TEXT("/projection")) &&
+            Access::Respond(Lost.Get(), 200, Invalid) && !Recovered.Error.IsEmpty() && NoActions(Recovered) &&
+            Recovered.bLastCommandAccepted && Lost->CanRefresh() && Reads.Num() == 2)) { return false; }
+        Reads.Reset();
+        Lost->SubmitOption(MoveScouts, UnitButton);
+        Lost->Refresh();
+        return Test.TestTrue(Case + TEXT("refresh restores the declaration without another player command"),
+            Access::Respond(Lost.Get(), 200, Latest) && Access::Respond(Lost.Get(), 200, Valid) &&
+            Inspect(Recovered, Observed, Balance) &&
+            Recovered.AcceptedActionCount == 1 && Access::PendingBody(Lost.Get()).IsEmpty() &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
+    };
+    if (!Replay(Actor, 3, WrongSource, Body) || !Replay(Actor, 3, WrongSource, Body, true)) { return false; }
+
+    // Same models and unit, but both selection aliases belong to a fresh turn.
+    // Alter only the request ID to check that the old source cannot be reused.
+    auto Later = Actor;
+    ++Later.Round;
+    Later.Revision += 120;
+    Later.DeclarationSourceRevision += 120;
+    const auto NewRoot = DeclarationView496(Test, Control, Later, Board);
+    if (!NewRoot) { return false; }
+    const auto NewProposal = NewRoot->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
+    NewProposal->SetStringField(TEXT("source_decision_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('8')));
+    const auto Fresh = DrawJson(NewRoot);
+    NewProposal->SetStringField(TEXT("source_decision_request_id"), Shooting.Alias());
+    if (!Replay(Later, 5, DrawJson(NewRoot), Fresh)) { return false; }
+
+    if (!Submit(Client.Get(), Type, Actor, TEXT("normal"), Body, Shooting.Alias(), Rejected) ||
+        !Test.TestTrue(TEXT("Declaration / recover the accepted type and inspect the exact shooter without a weapon editor"),
+            Inspect(State, Actor) && State.bLastCommandAccepted && State.AcceptedActionCount == 1)) { return false; }
+    const auto Refresh = [&](const FSetupSnapshot& Snapshot, const FString& Projection)
+    {
+        Client->SubmitOption(TEXT("normal"), Normal);
+        Client->SubmitOption(TEXT("submit_parameterized_payload"));
+        if (Client->SubmitShooting(FLiveCoreShootingOffer{}, {}, ELiveCoreShootingChoice::HoldFire) ||
+            !Access::PendingBody(Client.Get()).IsEmpty()) { return false; }
+        Client->Refresh();
+        return Access::Respond(Client.Get(), 200, Delivery(Control, Snapshot)) &&
+            Access::Respond(Client.Get(), 200, Projection) && Inspect(State, Snapshot) &&
+            !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; });
+    };
+    if (!Test.TestTrue(TEXT("Declaration / refresh retires the old type button and cannot submit an allocation"),
+        Refresh(Actor, Body) && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+    auto Waiting = Actor;
+    Waiting.bB = true;
+    Waiting.Revision -= 5;
+    Waiting.DeclarationSourceRevision -= 5;
+    const auto Other = DeclarationView496(Test, Control, Waiting, Board);
+    if (!Other) { return false; }
+    const auto Public = DrawJson(Other);
+    Client->ContinuePlayerHandoff();
+    return Test.TestTrue(TEXT("Declaration / B sees only the round and player with B's own history on handoff and refresh"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Waiting)) && Access::Respond(Client.Get(), 200, Public) &&
+        !State.bLastCommandHasOutcome && Inspect(State, Waiting) && Refresh(Waiting, Public));
 }
 }
 
