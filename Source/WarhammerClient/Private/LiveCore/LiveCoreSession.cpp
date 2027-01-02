@@ -187,9 +187,9 @@ struct FLiveCoreSetup496
     // The original action/result survive a rejected path. Its proposal does not.
     FString PathSource, PathResult, RejectedPath;
     bool bNormalListed = false;
-    // A replay can resolve an older rejection after another device has
-    // corrected the move. The receipt binds no endpoints in that case.
-    FString CorrectionUnit;
+    // A selection or a rejected proposal has no accepted endpoints.
+    // Core may already have finished the move on another device.
+    FString PendingMoveUnit;
 
     bool ObservedMover(const FString& ModelId, const FLiveCoreSetup496& Fresh) const
     {
@@ -202,7 +202,11 @@ struct FLiveCoreSetup496
             const auto Key = Unit + TEXT("/") + ModelId;
             return Members.ContainsByPredicate([&](const auto& Id) { return FMissionKey::Matches(Id, Key); });
         };
-        if (!CorrectionUnit.IsEmpty()) { return Includes(CorrectionUnit); }
+        if (!PendingMoveUnit.IsEmpty())
+        {
+            if (!MovementUnit.IsEmpty() && FMissionKey::Matches(MovementUnit, Fresh.MovementUnit)) { return false; }
+            return Includes(PendingMoveUnit);
+        }
         return MovementUnit.IsEmpty() ? PublicMovementUnits.ContainsByPredicate(Includes) : Includes(MovementUnit);
     }
 
@@ -22813,6 +22817,18 @@ static bool AdvancesBattle(const FLiveCoreSetup496& Next, const FLiveCoreSetup49
         Exact(Next.DrawDecision, Opening495::HiddenType) && !Earlier.Request.IsEmpty());
 }
 
+// Identify the mover independently of how many reads were missed.
+// A finite selection never commits an endpoint. A successful typed
+// command always does, even if its receipt arrived through replay.
+static FString SelectedMover(const FLiveCoreSetup496& View, const FString& Option)
+{
+    if (!View.CanChooseMovement()) { return {}; }
+    if (Exact(View.DrawDecision, Opening495::Movement)) { return Option; }
+    if (View.IsPath() || (Exact(View.DrawDecision, Opening495::MovementAction) && Exact(Option, Opening495::Normal)))
+    { return View.MovementUnit; }
+    return {};
+}
+
 // A recorded 422 replaces only this viewer's rejected proposal. Neither
 // the error code nor an unbound diagnostics payload is an authorization.
 static bool RetryOf(const FLiveCoreSetup496& Retry, const FLiveCoreSetup496& Prior)
@@ -30225,7 +30241,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 const auto& Journal = *Outcome.Setup496;
                 // Later lifecycle metadata describes the replacement command,
                 // not the journal entry of the original proposal.
-                const bool bLaterPathRead = bPath && Observed->Revision > Journal.Revision;
+                const bool bLaterPathRead = Observed->Revision > Journal.Revision && Retained.bBattleDecision &&
+                    Prior && !LiveCoreProtocol::Setup496::SelectedMover(*Prior, Retained.SetupBattleOption).IsEmpty();
                 if ((!bLaterPathRead && Outcome.bAccepted !=
                     (Observed->RefusalCode.IsEmpty() && Observed->RejectedPath.IsEmpty())) ||
                     !(Journal.Revision >= Observed->Revision ?
@@ -30709,14 +30726,14 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     Exact(Latest->DrawDecision, LiveCoreProtocol::Opening495::MovementAction) &&
                     Exact(Latest->MovementActor, Prior->MovementActor))
                 { Accepted->MovementUnit = SelectedId; }
-                if (Prior->IsPath() && !Outcome.Setup496->RejectedPath.IsEmpty())
-                { Accepted->CorrectionUnit = Prior->MovementUnit; }
-                if (Latest->IsPath() &&
-                    (Latest->Revision == Outcome.Setup496->Revision || !Accepted->CorrectionUnit.IsEmpty()) &&
-                    (Prior->IsPath() || Exact(SelectedId, LiveCoreProtocol::Opening495::Normal)))
+                if (!Prior->IsPath() || !Outcome.bAccepted)
+                { Accepted->PendingMoveUnit = LiveCoreProtocol::Setup496::SelectedMover(*Prior, SelectedId); }
+                if (Latest->IsPath() && !Accepted->PendingMoveUnit.IsEmpty())
                 {
-                    Accepted->MovementUnit = Prior->MovementUnit;
-                    Accepted->PathSource = Prior->IsPath() ? Prior->PathSource : Prior->Request;
+                    Accepted->MovementUnit = Accepted->PendingMoveUnit;
+                    Accepted->PathSource = Prior->IsPath() ? Prior->PathSource :
+                        Exact(Prior->DrawDecision, LiveCoreProtocol::Opening495::MovementAction) ?
+                            Prior->Request : Outcome.Setup496->Request;
                     Accepted->PathResult = Prior->PathResult;
                 }
                 Accepted->TargetObjective = Prior->CanTarget() ?
@@ -30931,7 +30948,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             for (const auto& Known : SetupViews)
             {
                 const auto& Prior = *Known.Value;
-                if (!Prior.CorrectionUnit.IsEmpty())
+                if (!Prior.PendingMoveUnit.IsEmpty())
                 { ObservedMovement = &Prior; break; }
                 if (Prior.AfterDeployment == EAfterDeployment496::Movement && Prior.Digest.IsEmpty())
                 { ObservedMovement = nullptr; break; }
@@ -31538,9 +31555,11 @@ void FLiveCoreSession::ReconcileUnknown()
                         {
                             // This could be a later correction. Only the replay
                             // can identify the outcome of the retained command.
-                            return Retained.bBattleDecision && Retained.Deployment && Prior->IsPath() &&
+                            const auto Unit = LiveCoreProtocol::Setup496::SelectedMover(*Prior, Retained.SetupBattleOption);
+                            return Retained.bBattleDecision && !Unit.IsEmpty() &&
                                 Exact(Observed->MovementActor, Prior->MovementActor) &&
-                                Exact(Observed->MovementUnit, Prior->MovementUnit) &&
+                                Exact(Observed->MovementUnit, Unit) &&
+                                (Prior->IsPath() || !Exact(Observed->RejectedPath, Prior->Request)) &&
                                 !Exact(Observed->RejectedPath, Prior->PathSource) &&
                                 LiveCoreProtocol::Setup496::AdvancesBattle(*Observed, *Prior);
                         }

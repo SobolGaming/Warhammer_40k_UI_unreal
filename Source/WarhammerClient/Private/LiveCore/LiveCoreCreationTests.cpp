@@ -13918,6 +13918,34 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
     }
     Client->Shutdown();
 
+    // The finite choice and the typed path are distinct commands. A
+    // second device can answer the path before our first projection GET.
+    for (bool bRetryElsewhere : {false, true})
+    {
+        const auto Device = MakeShared<FLiveCoreSession>(Launch);
+        const auto& Screen = Device->GetState();
+        Reads.Reset();
+        Access::HoldRequests(Device.Get(), Reads);
+        Device->OpenExistingSession(Endpoint, Control.Id, Action.Viewer());
+        if (!Access::Respond(Device.Get(), 200, Delivery(Control, Action)) ||
+            !Access::Respond(Device.Get(), 200, ViewAction)) { return false; }
+        Device->SubmitOption(NormalId, Screen.OpeningButtonOffer());
+        Wire::FCommandEnvelope Selection;
+        if (!Wire::ReadCommandEnvelope(Access::PendingBody(Device.Get()), Selection, Error,
+            Wire::EWireProfile::Contract49)) { return false; }
+        if (bRetryElsewhere && !Check(TEXT("a later path violation does not decide an uncertain selection"),
+            Access::Respond(Device.Get(), 0, {}) && Reconcile(Device.Get(), Reads, false, DrawJson(Session), true)))
+        { return false; }
+        if (!Check(TEXT("the selection receipt permits a newer board or corrected proposal"),
+            Access::Respond(Device.Get(), 200, Delivery(Control, Path, EReply::Accepted, Selection.CommandId, Action.Cursor())) &&
+            Screen.bLastCommandAccepted && NoActions(Screen) &&
+            Access::Respond(Device.Get(), 200, bRetryElsewhere ? PathView496(Retry) : WithMovedScouts(Setup(Control, After), 25)) &&
+            Screen.Error.IsEmpty() && Screen.AcceptedActionCount == 1 &&
+            (bRetryElsewhere ? Screen.Deployment && Screen.RequestId == Retry.Alias() :
+                HasMovementUnits496(Screen) && Screen.RequestId == After.Alias()))) { return false; }
+        Device->Shutdown();
+    }
+
     // A separate client sees the same public board, but never submits or
     // receives the actor's endpoints. Verify only the issued unit changed.
     for (const auto Step : {EAfterPlacement496::Battle, EAfterPlacement496::FixedAction, EAfterPlacement496::FixedPath})
