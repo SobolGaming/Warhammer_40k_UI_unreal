@@ -20,7 +20,7 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 
-// Shared synthetic 49.3 offer from LiveCoreDeploymentProtocolTests.cpp.
+// Shared synthetic deployment and movement offers from LiveCoreDeploymentProtocolTests.cpp.
 namespace LiveCoreDeploymentTest
 {
     FString Projection(int32 Count);
@@ -28332,7 +28332,7 @@ bool FLiveCoreOpenReadOnlyFlowTest::RunTest(const FString& Parameters)
 
 namespace
 {
-// Match the existing 49.3 synthetic one-model projection to the public metadata control.
+// Match the synthetic one-model projection to the public metadata control.
 struct FDirectOpenViews
 {
     const FString Endpoint = TEXT("http://127.0.0.1:8765");
@@ -28909,8 +28909,7 @@ namespace LiveCoreHeroicTest
 {
 FString PaidProjection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
 bool Single(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
-bool ReadSingle(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer,
-    LiveCoreProtocol::ECoreProfile Profile);
+bool ReadSingle(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer);
 }
 
 enum class EPaidReaction494 : uint8 { Overwatch, Counter, IntoTheFray };
@@ -29171,22 +29170,19 @@ bool FLiveCorePledgeOffer494Test::RunTest(const FString&)
         State.CoteriePledge->ModelId == TEXT("model-a") && State.CoteriePledge->UnitId == TEXT("unit-a") &&
         State.CoteriePledge->Round == 1 && Review.Begin(State, TEXT("1"))))
     { return false; }
-    TestTrue(TEXT("Requires the 49.4 profile"), Read(State, Wire, ECoreProfile::Core493) &&
-        !State.CoteriePledge && !Review.Matches(State) &&
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
-    TestFalse(TEXT("An invalid profile cannot load a projection"), Read(State, Wire, ECoreProfile::Invalid));
-    TestTrue(TEXT("A rejected projection cannot restore a pledge"), !State.CoteriePledge && !Review.Matches(State));
     const FString Waiting = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
     TestTrue(TEXT("B sees A acting but cannot pledge"), Read(State, Waiting, ECoreProfile::Core494, TEXT("player-b")) &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
-        !State.CoteriePledge && State.Options.IsEmpty() && !CanReviewPledge(State));
+        !State.CoteriePledge && State.Options.IsEmpty() && !CanReviewPledge(State) && !Review.Matches(State));
+    TestFalse(TEXT("An invalid profile cannot load a projection"), Read(State, Wire, ECoreProfile::Invalid));
+    TestTrue(TEXT("A rejected projection cannot restore a pledge"), !State.CoteriePledge && !Review.Matches(State));
 
     const auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
         const FString Changed = Wire.Replace(Before, After, ESearchCase::CaseSensitive);
         TestTrue(Before, !Changed.Equals(Wire, ESearchCase::CaseSensitive) && Read(State, Changed) &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
-            !State.CoteriePledge && State.Options.IsEmpty() && !CanReviewPledge(State));
+            !State.CoteriePledge && State.Options.IsEmpty() && !CanReviewPledge(State) && !Review.Matches(State));
     };
     Block(TEXT(R"("is_parameterized":true)"), TEXT(R"("is_parameterized":false)"));
     Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
@@ -29566,7 +29562,6 @@ bool FLiveCoreAbilityModesOffer494Test::RunTest(const FString&)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
     const auto Generic = [&]() { return !State.AbilityModes && State.Options.Num() == 3 &&
         !State.Options[1].bRequiresAbilityModes && State.FiniteOptionLabel(1) == TEXT("Daemonic Speed"); };
-    TestTrue(TEXT("49.3 unchanged"), Read(State, Wire, ECoreProfile::Core493, B) && Generic());
     TestTrue(TEXT("Names cannot identify a hook"), Read(State, Projection(false, true), ECoreProfile::Core494, B) && Generic());
     const FString Army = TEXT("Court B + ") + FString::ChrN(257, TEXT('x'));
     const FString Model = Army + TEXT(":fulgrim:000004077:fulgrim-epic-hero:001");
@@ -29818,7 +29813,6 @@ bool FLiveCoreUnshakeableOffer494Test::RunTest(const FString&)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.Unshakeable);
     const auto Generic = [&]() { return !State.Unshakeable && State.Options.Num() == 2 &&
         !State.Options[0].bRequiresUnshakeable && State.FiniteOptionLabel(0) == TEXT("Decline Stratagem Window"); };
-    TestTrue(TEXT("49.3 preserves generic finite choices"), Read(State, Wire, ECoreProfile::Core493) && Generic());
     TestTrue(TEXT("Other Command stratagems stay available"), Read(State, Wire.Replace(TEXT("000010015003"), TEXT("other"))
         .Replace(TEXT("UNSHAKEABLE OPPONENTS"), TEXT("Other offer"))) && Generic());
     const FString Sequence = Wire.Left(Wire.Find(TEXT(R"("decision_type":)"), ESearchCase::CaseSensitive)) +
@@ -30010,7 +30004,6 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
     const auto Generic = [&]() { return !State.Punishment && State.Options.Num() == 1 &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
         State.FiniteOptionLabel(0) == State.Options[0].Label && State.HasAvailableOption(State.Options[0].Id); };
-    TestTrue(TEXT("49.3 keeps the original option"), Read(State, Wire, ECoreProfile::Core493) && Generic());
     const FString Other = Wire.Replace(TEXT("punishment"), TEXT("consecrate"), ESearchCase::CaseSensitive)
         .Replace(TEXT("consecrate_condemnation"), TEXT("consecrate_objective"), ESearchCase::CaseSensitive);
     TestTrue(TEXT("Other primary choices remain generic"), Read(State, Other) && Generic());
@@ -30145,8 +30138,7 @@ bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
     Access::RecordAndBlockRequests(Client.Get(), Attempts);
     Access::BindInterruptedCharge(Client.Get());
     auto& State = Access::MutableState(Client.Get());
-    auto Deliver = [&]() { return LiveCoreHeroicTest::ReadSingle(Root, State, TEXT("player-a"),
-        LiveCoreProtocol::ECoreProfile::Core494) && State.CurrentHeroicCharge(); };
+    auto Deliver = [&]() { return LiveCoreHeroicTest::ReadSingle(Root, State, TEXT("player-a")) && State.CurrentHeroicCharge(); };
     if (!TestTrue(TEXT("Current interruption"), Deliver())) { return false; }
     const auto Old = State.HeroicCharge;
     const auto View = Root->GetObjectField(TEXT("projection"));
@@ -30154,7 +30146,7 @@ bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
     const auto BlockDispatch = [&](const TCHAR* Label, const FString& Viewer)
     {
         Access::BindInterruptedCharge(Client.Get(), Viewer);
-        if (!LiveCoreHeroicTest::ReadSingle(Root, State, Viewer, LiveCoreProtocol::ECoreProfile::Core494)) { return false; }
+        if (!LiveCoreHeroicTest::ReadSingle(Root, State, Viewer)) { return false; }
         Client->SelectOfferedOption(Old->UnitId);
         return TestTrue(Label, !Client->SubmitHeroicCharge(*Old) && Attempts.IsEmpty() &&
             State.Options.IsEmpty() && !State.HeroicCharge && !State.HasAvailableOption(Old->UnitId));
@@ -30665,10 +30657,6 @@ bool FLiveCoreCleanseVehicle494Test::RunTest(const FString&)
         State.FiniteOptionLabel(1).Equals(TEXT("Start Cleanse\nCORE Intercessor-like Infantry\nExpansion Objective 1"),
             ESearchCase::CaseSensitive))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
-    FLiveCoreState Historical;
-    TestTrue(TEXT("49.3 retains the issued labels"), Read(Root, Historical, LiveCoreProtocol::ECoreProfile::Core493) &&
-        !Historical.Cleanse && Historical.Options.Num() == 2 && Historical.HasAvailableOption(Start) &&
-        Historical.FiniteOptionLabel(1).Equals(State.Options[1].Label, ESearchCase::CaseSensitive));
     const auto Check = [&](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TCHAR* Changed)
     {
         const auto Original = Row->TryGetField(Key);
@@ -30727,7 +30715,6 @@ bool FLiveCoreCleanseOffer494Test::RunTest(const FString&)
             State.FiniteOptionLabel(1).Equals(Original[1].Label, ESearchCase::CaseSensitive);
     };
     using Profile = LiveCoreProtocol::ECoreProfile;
-    TestTrue(TEXT("49.3 retains both issued labels"), Read(Root, State, Profile::Core493) && Generic());
     const auto View = Root->GetObjectField(TEXT("projection"));
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
     TestTrue(TEXT("B waits without A's labels"), Read(Root, State, Profile::Core494, TEXT("player-b")) &&

@@ -109,14 +109,13 @@ TSharedPtr<FJsonObject> BeaconSelection()
     return Selection;
 }
 
-static bool ReadView(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer = TEXT("player-a"),
-    ECoreProfile Profile = ECoreProfile::Core494)
+static bool ReadView(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer = TEXT("player-a"))
 {
     FString Text, Error;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     return FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Text)) &&
-        LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile);
+        LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494);
 }
 }
 
@@ -165,15 +164,6 @@ bool FLiveCoreMissionReplaceTest::RunTest(const FString& Parameters)
         return true;
     };
     if (!CheckOffer(false)) { return false; }
-    FLiveCoreState Legacy;
-    if (!TestTrue(TEXT("49.3 retains the ordinary replacement options"),
-        ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) && !Legacy.MissionReplacement &&
-        !Legacy.NewOrders && Legacy.TacticalCards.IsEmpty() && Legacy.Options.Num() == 3)) { return false; }
-    for (int32 Index = 0; Index < 3; ++Index)
-    {
-        TestEqualSensitive(TEXT("49.3 ID"), Legacy.Options[Index].Id, Rows[Index]->AsObject()->GetStringField(TEXT("option_id")));
-        TestEqualSensitive(TEXT("49.3 label"), Legacy.FiniteOptionLabel(Index), Rows[Index]->AsObject()->GetStringField(TEXT("label")));
-    }
     SetOptions(Pending, {Rows[2], Rows[1], Rows[0]}); // Core's sorted targets, then the decline.
     if (!CheckOffer(true)) { return false; }
     State.Options.Swap(0, 1);
@@ -213,10 +203,6 @@ bool FLiveCoreTacticalPrivacyTest::RunTest(const FString&)
     TestTrue(TEXT("Reordered New Orders blocks Beacon only"), ReadView(Root, State) && State.NewOrders &&
         State.Options.Num() == 3 && !State.Options[0].bAvailable && State.Options[1].bAvailable &&
         State.Options[2].bAvailable && State.FiniteOptionLabel(0).Equals(TEXT("Replace Beacon (1 CP)"), ESearchCase::CaseSensitive));
-    FLiveCoreState Legacy;
-    TestTrue(TEXT("49.3 generic New Orders uses the same target guard"), ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) &&
-        !Legacy.NewOrders && Legacy.TacticalCards.IsEmpty() && Legacy.Options.Num() == 3 &&
-        !Legacy.Options[0].bAvailable && Legacy.Options[1].bAvailable && Legacy.Options[2].bAvailable);
     ReplaceRequest(Root, TEXT("game-Test"));
     const auto Check = [&](bool bBeacon)
     {
@@ -224,10 +210,6 @@ bool FLiveCoreTacticalPrivacyTest::RunTest(const FString&)
             State.Options[0].bAvailable && State.Options[1].bAvailable && State.Options[2].bAvailable == bBeacon;
     };
     TestTrue(TEXT("Replacement checks the same card in its new position"), Check(false));
-    TestTrue(TEXT("49.3 generic replacement preserves the free and public choices"),
-        ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) && !Legacy.MissionReplacement &&
-        Legacy.TacticalCards.IsEmpty() && Legacy.Options.Num() == 3 &&
-        Legacy.Options[0].bAvailable && Legacy.Options[1].bAvailable && !Legacy.Options[2].bAvailable);
     Beacon->RemoveField(TEXT("selection_payload"));
     TestTrue(TEXT("The missing selection blocks only that target"), Check(false));
     Beacon->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
@@ -363,9 +345,6 @@ bool FLiveCoreMissionReplaceValidationTest::RunTest(const FString& Parameters)
     SetOptions(Pending, Offers);
     TestTrue(TEXT("A guard skip protects every set containing it, public choices remain available"),
         ReadView(Root, State) && State.Options.Num() == 3 &&
-        State.Options[0].bAvailable && !State.Options[1].bAvailable && !State.Options[2].bAvailable);
-    TestTrue(TEXT("49.3 generic discard also guards mixed sets"),
-        ReadView(Root, State, TEXT("player-a"), ECoreProfile::Core493) && State.Options.Num() == 3 &&
         State.Options[0].bAvailable && !State.Options[1].bAvailable && !State.Options[2].bAvailable);
     Cards[3]->AsObject()->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
     TestTrue(TEXT("A wholly public set remains available"),

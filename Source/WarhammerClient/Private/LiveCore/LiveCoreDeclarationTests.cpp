@@ -25,7 +25,7 @@ static TSharedPtr<const FJsonObject> ParseTemplate(const FString& Json)
     return Object;
 }
 
-// Synthetic 49.3 reader control. The two inventories deliberately have opposite orders.
+// Synthetic reader control. The two inventories deliberately have opposite orders.
 static TSharedPtr<const FJsonObject> ParseDeclarationTemplate()
 {
     FString Json = TEXT(R"({
@@ -670,14 +670,6 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     FString Error;
     const auto Read = [&](const FString& Body) { return ReadProjection(Body, State.SessionId, State, Error,
         Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
-    if (!bAssault && EligibleCount > 0)
-    {
-        FLiveCoreState Legacy;
-        Test.TestTrue(TEXT("No Normal Scout squad editor on 49.3 at any eligible count"),
-            ReadProjection(InitialWire, State.SessionId, Legacy, Error, Viewer,
-                TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core493) && !Legacy.Shooting &&
-            Legacy.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
-    }
     if (EligibleCount == 0 || (bAssault && (bAfterArrivals || EligibleCount != 4)) ||
         (bSecondTurn && !bReplyMatrix && (bAssault || bAfterArrivals || EligibleCount != 4)))
     {
@@ -825,9 +817,6 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     }
     if (bAssault)
     {
-        FLiveCoreState Legacy;
-        Test.TestTrue(TEXT("No Assault editor on 49.3"), ReadProjection(InitialWire, State.SessionId, Legacy,
-            Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core493) && !Legacy.Shooting);
         const auto RifleProfile = Weapons[0]->AsObject()->GetObjectField(TEXT("weapon_profile"));
         const auto Keywords = RifleProfile->TryGetField(TEXT("keywords"));
         RifleProfile->SetArrayField(TEXT("keywords"), {MakeShared<FJsonValueString>(TEXT("Rapid Fire"))});
@@ -1284,13 +1273,13 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
 }
 
 static bool Read(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State,
-    const TCHAR* Viewer = TEXT("player-a"), LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494)
+    const TCHAR* Viewer = TEXT("player-a"))
 {
     FString Error;
     State.bHasSession = true;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     return LiveCoreProtocol::ReadProjection(LiveCoreDeclarationTest::DeclarationWire(Root), State.SessionId,
-        State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile);
+        State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494);
 }
 
 static bool BothBlocked(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, int32 Index)
@@ -1669,10 +1658,6 @@ bool FLiveCoreReserveShooterSafety494Test::RunTest(const FString&)
         ++Copy->EligibleCount;
         FLiveCoreShootingReview Fire, Empty;
         TestTrue(TEXT("Inconsistent counts block either review"), !Fire.Begin(Copy, {0}) && !Empty.Begin(Copy, {}, Hold));
-        FLiveCoreState Legacy;
-        TestTrue(TEXT("No reserve editor on 49.3"),
-            Read(Root, Legacy, TEXT("player-a"), LiveCoreProtocol::ECoreProfile::Core493) && !Legacy.Shooting &&
-            Legacy.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
         const auto View = Root->GetObjectField(TEXT("projection"));
         FLiveCoreState Waiting;
         View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
@@ -2016,8 +2001,8 @@ bool FLiveCoreResolveTargets494Test::RunTest(const FString&)
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&](const TCHAR* Viewer = TEXT("player-b"), ECoreProfile Profile = ECoreProfile::Core494)
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-b"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto Generic = [&]()
     {
         return !State.ResolveTargets && State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
@@ -2025,7 +2010,6 @@ bool FLiveCoreResolveTargets494Test::RunTest(const FString&)
             State.FiniteOptionLabel(0).Equals(Options[0]->AsObject()->GetStringField(TEXT("label")), ESearchCase::CaseSensitive) &&
             FocusMembers(State, 0).IsEmpty() && FocusMembers(State, 1).IsEmpty();
     };
-    TestTrue(TEXT("49.3 keeps the issued choices"), Read(TEXT("player-b"), ECoreProfile::Core493) && Generic());
     if (!TestTrue(TEXT("B can choose the first target of the split"), Read() && State.CurrentResolveTargets() &&
         State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
         State.PlayerHeader() == TEXT("PLAYER B   /   R2   /   TURN B   /   ACT B") && State.Models.Num() == 14 &&
@@ -2397,12 +2381,11 @@ bool FLiveCoreSplitRiflesScopeTest::RunTest(const FString&)
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    const auto Read = [&]()
     {
         return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
-            TEXT("player-b"), TEXT("game-Test"), nullptr, nullptr, Profile);
+            TEXT("player-b"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494);
     };
-    TestTrue(TEXT("49.3 stays unsupported"), Read(ECoreProfile::Core493) && !State.Shooting);
     if (!TestTrue(TEXT("Valid 49.4 split control"), Read() && State.Shooting && State.PublicPoints)) { return false; }
     const auto Offer = State.Shooting;
     FLiveCoreShootingReview Review;
@@ -2564,16 +2547,15 @@ bool FLiveCoreNormalSquadScopeTest::RunTest(const FString& Parameters)
     State.bHasSession = true;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     FString Error;
-    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494, const TCHAR* Viewer = TEXT("player-a"))
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto Unsupported = [&]()
     {
         return !State.Shooting && !State.Overwatch && State.Options.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
     };
-    TestTrue(TEXT("49.3 cannot use the five-rifle editor"), Read(ECoreProfile::Core493) && Unsupported());
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
-    TestTrue(TEXT("B cannot answer for A"), Read(ECoreProfile::Core494, TEXT("player-b")) && !State.Shooting &&
+    TestTrue(TEXT("B cannot answer for A"), Read(TEXT("player-b")) && !State.Shooting &&
         State.Options.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
     if (!TestTrue(TEXT("Valid 49.4 offer"), Read() && State.Shooting)) { return false; }
@@ -2615,7 +2597,6 @@ bool FLiveCoreNormalSquadScopeTest::RunTest(const FString& Parameters)
     Proposal->SetArrayField(TEXT("target_candidates"), Fewer);
     TestTrue(TEXT("Three eligible rifles remain on the 49.4 Normal route"), Read() && State.Shooting &&
         State.Shooting->EligibleCount == 3 && State.Shooting->EligibleIndex == INDEX_NONE);
-    TestTrue(TEXT("No short list on 49.3"), Read(ECoreProfile::Core493) && Unsupported());
     Block(TEXT("Excluded rows cannot claim a visible target"), Unavailable, TEXT("target_visible_model_ids"),
         Shot->TryGetField(TEXT("target_visible_model_ids")));
     Proposal->SetArrayField(TEXT("target_candidates"), Candidates);
@@ -2780,11 +2761,10 @@ bool FLiveCoreOverwatchSnapScopeTest::RunTest(const FString& Parameters)
     State.bHasSession = true;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     FString Error;
-    auto Read = [&](ECoreProfile Version = ECoreProfile::Core494, const TCHAR* Viewer = TEXT("player-b"))
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Version); };
-    TestTrue(TEXT("49.3 remains read-only"), Read(ECoreProfile::Core493) && !State.Shooting);
+    auto Read = [&](const TCHAR* Viewer = TEXT("player-b"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
-    TestTrue(TEXT("A cannot answer for B"), Read(ECoreProfile::Core494, TEXT("player-a")) && !State.Shooting &&
+    TestTrue(TEXT("A cannot answer for B"), Read(TEXT("player-a")) && !State.Shooting &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
     const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key,
@@ -3056,10 +3036,8 @@ static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault, bool bFu
         State.SessionId = Root->GetStringField(TEXT("session_id"));
         State.bHasSession = true;
         FString Error;
-        const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
-        { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
-        Test.TestTrue(TEXT("49.3 preserves its earlier presentation"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
-            !State.WeaponGroups && !State.Shooting);
+        const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"))
+        { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
         if (bFull && bAssault)
         {
             if (!Test.TestTrue(TEXT("Five Assault groups keep the original finite choices"), Read() &&
@@ -3230,10 +3208,8 @@ bool FLiveCoreSecondTurnOrderUnitTest::RunTest(const FString&)
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&](const TCHAR* Viewer = TEXT("player-b"), ECoreProfile Profile = ECoreProfile::Core494)
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
-    TestTrue(TEXT("49.3 keeps its original choices"), Read(TEXT("player-b"), ECoreProfile::Core493) &&
-        !State.WeaponGroups && State.Options.Num() == 2 && State.FiniteOptionLabel(0) == Ids[0]->AsString());
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-b"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto Check = [&]()
     {
         if (!TestTrue(TEXT("B chooses one of two rifles during B's turn"), Read() && State.WeaponGroups &&
@@ -4075,14 +4051,13 @@ static bool LoadReplyDie(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Roo
     return true;
 }
 
-static bool ReadReplyDie(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const TCHAR* Viewer,
-    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494)
+static bool ReadReplyDie(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const TCHAR* Viewer)
 {
     State.bHasSession = true;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     FString Error;
     return LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer,
-        TEXT("game-Test"), nullptr, nullptr, Profile);
+        TEXT("game-Test"), nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494);
 }
 
 static bool ReplyChoices(const FLiveCoreState& State, const TSharedPtr<FJsonObject>& Request)
@@ -4201,8 +4176,6 @@ bool FLiveCoreShootingDieScope494Test::RunTest(const FString&)
     const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-b")); };
     const auto Generic = [&]() { return !State.ShootingDie && !State.CurrentShootingDie() && ReplyChoices(State, Request); };
     if (!TestTrue(TEXT("A verified wound starts with detail"), Read() && State.CurrentShootingDie())) { return false; }
-    TestTrue(TEXT("49.3 keeps its generic controls"), ReadReplyDie(Root, State, TEXT("player-b"),
-        LiveCoreProtocol::ECoreProfile::Core493) && Generic());
     const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key,
         const TSharedPtr<FJsonValue>& Value)
     {
@@ -4308,8 +4281,6 @@ bool FLiveCoreDeepStrikeSave494Test::RunTest(const FString&)
     auto Stale = State;
     Stale.ShootingDie = Previous;
     TestNull(TEXT("The previous delivery cannot caption the current save"), Stale.CurrentShootingDie());
-    TestTrue(TEXT("49.3 retains both ordinary choices"), ReadReplyDie(Root, State, TEXT("player-a"),
-        LiveCoreProtocol::ECoreProfile::Core493) && Generic());
 
     const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TCHAR* Wrong)
     {
@@ -4507,8 +4478,8 @@ static bool CheckScoutAttackDie(FAutomationTestBase& Test, bool bWound)
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
@@ -4543,12 +4514,6 @@ static bool CheckScoutAttackDie(FAutomationTestBase& Test, bool bWound)
     Test.TestTrue(TEXT("B waits without A's choices or die"), Read(TEXT("player-b")) &&
         State.DecisionPresentation == Presentation::OtherActor && !State.ScoutAttackRoll && State.Options.IsEmpty());
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
-    Test.TestTrue(TEXT("49.3 keeps the generic finite buttons in the issued order"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
-        State.DecisionPresentation == Presentation::FiniteOptions && !State.ScoutAttackRoll && State.Options.Num() == 2 &&
-        State.Options[0].bAvailable && State.Options[1].bAvailable &&
-        State.Options[0].Id.Equals(Reroll, ESearchCase::CaseSensitive) && State.Options[1].Id.Equals(Decline, ESearchCase::CaseSensitive) &&
-        State.FiniteOptionLabel(0).Equals(TEXT("Command Re-roll"), ESearchCase::CaseSensitive) &&
-        State.FiniteOptionLabel(1).Equals(TEXT("Decline Stratagem Window"), ESearchCase::CaseSensitive));
     if (!Test.TestTrue(TEXT("The same face and option IDs belong to a new attack and request"),
         LoadScoutReroll(Test, Root, 6, 2, bWound) && Read() && Choices(2, 0) && !First.Equals(State.RequestId, ESearchCase::CaseSensitive)))
     { return false; }
@@ -4843,8 +4808,8 @@ bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto Choices = [&]()
     {
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.Options.Num() != 2 ||
@@ -4870,8 +4835,6 @@ bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("B waits without the armour offer or controls"), Read(TEXT("player-b")) &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.OverwatchArmour);
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
-    TestTrue(TEXT("49.3 retains the ordinary finite presentation"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
-        Choices() && !State.OverwatchArmour);
     if (!TestTrue(TEXT("Return to the paid 49.4 offer"), Read() && State.OverwatchArmour)) { return false; }
 
     const auto Payload = Pending->GetObjectField(TEXT("payload"));
@@ -5281,8 +5244,6 @@ bool FLiveCoreDeepStrikeAllocation494Test::RunTest(const FString&)
     State.PublicPoints->VictoryB = 0;
     State.ShootingAllocation = Previous;
     TestNull(TEXT("A previous delivery cannot caption this request"), State.CurrentShootingAllocation());
-    TestTrue(TEXT("49.3 keeps the issued options"), ReadReplyDie(Root, State, TEXT("player-a"),
-        LiveCoreProtocol::ECoreProfile::Core493) && ReplyRecipients(State, Pending, true, 3));
 
     const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const FString& Value)
     {
@@ -5355,11 +5316,6 @@ bool FLiveCoreShootingAllocationScope494Test::RunTest(const FString&)
     const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-a")); };
     const auto Generic = [&]() { return Read() && ReplyRecipients(State, Pending, true); };
     if (!TestTrue(TEXT("Verified offer starts with captions"), Read() && State.CurrentShootingAllocation())) { return false; }
-    FString Error;
-    TestTrue(TEXT("49.3 preserves all original labels"),
-        LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"),
-            nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core493) &&
-        ReplyRecipients(State, Pending, true));
 
     const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key,
         const TSharedPtr<FJsonValue>& Value)
@@ -5495,8 +5451,8 @@ bool FLiveCoreScoutArmour494Test::RunTest(const FString& Parameters)
     State.bHasSession = true;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     FString Error;
-    const auto Read = [&](const TCHAR* Player = TEXT("player-b"), ECoreProfile Profile = ECoreProfile::Core494)
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Read = [&](const TCHAR* Player = TEXT("player-b"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto Blocked = [&]()
     { return Read() && State.DecisionPresentation == Presentation::UnsupportedScoutArmour &&
         State.Options.IsEmpty() && !State.ScoutArmour && !State.OverwatchArmour; };
@@ -5518,8 +5474,6 @@ bool FLiveCoreScoutArmour494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("A waits"), Read(TEXT("player-a")) && !State.ScoutArmour && State.Options.IsEmpty() &&
         State.DecisionPresentation == Presentation::OtherActor);
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
-    TestTrue(TEXT("49.3 retains finite labels"), Read(TEXT("player-b"), ECoreProfile::Core493) &&
-        !State.ScoutArmour && State.Options.Num() == 2 && State.FiniteOptionLabel(0) == State.Options[0].Label);
     Window->SetStringField(TEXT("acting_player_id"), TEXT("player-b"));
     TestTrue(TEXT("B cannot take A's turn"), Blocked());
     Window->SetStringField(TEXT("acting_player_id"), TEXT("player-a"));
@@ -5692,8 +5646,8 @@ bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&](const TCHAR* Player = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Read = [&](const TCHAR* Player = TEXT("player-a"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     if (!TestTrue(TEXT("Six still offers all five choices"), Read() && State.ScoutAllocation && State.ScoutAllocation->Die == 6 &&
         State.ScoutAllocation->OriginalDie == 0 &&
         !State.OverwatchArmour && !State.SaveRoll && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
@@ -5721,7 +5675,6 @@ bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
             State.Options.Num() == 5 && State.Options[0].bAvailable &&
             State.FiniteOptionLabel(0).Equals(State.Options[0].Id, ESearchCase::CaseSensitive);
     };
-    TestTrue(TEXT("49.3 stays generic"), Read(TEXT("player-a"), ECoreProfile::Core493) && Generic());
     const auto Context = Payload->GetObjectField(TEXT("allocation_context"));
     Context->SetField(TEXT("already_allocated_model_ids"), Context->TryGetField(TEXT("alive_model_ids")));
     TestTrue(TEXT("An already allocated group keeps its ordinary buttons"), Read() && Generic());
@@ -5854,8 +5807,8 @@ bool FLiveCoreScoutRerollAllocationTest::RunTest(const FString& Parameters)
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
-    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Read = [&]()
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto Bound = [&](int32 Face)
     {
         return Read() && State.ScoutAllocation && State.ScoutAllocation->OriginalDie == 2 && State.ScoutAllocation->Die == Face &&
@@ -5875,7 +5828,6 @@ bool FLiveCoreScoutRerollAllocationTest::RunTest(const FString& Parameters)
     Roll->SetNumberField(TEXT("current_total"), 5);
     Roll->SetField(TEXT("current_values"), Replacement->TryGetField(TEXT("values")));
     TestTrue(TEXT("Uses in the other order, different face"), Bound(5));
-    TestTrue(TEXT("49.3 stays generic"), Read(ECoreProfile::Core493) && !State.ScoutAllocation && State.Options.Num() == 5);
     const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, const TSharedPtr<FJsonValue>& Bad)
     {
         const auto Saved = Obj->TryGetField(Key);
