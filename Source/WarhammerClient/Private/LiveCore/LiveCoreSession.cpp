@@ -23273,7 +23273,10 @@ static bool PairedRead(const FLiveCoreSetup496& Fresh, const FLiveCoreSetup496& 
     if (!Follows(Fresh, Metadata)) { return false; }
     if (Prior && !Metadata.RejectedPath.IsEmpty() && Exact(Metadata.RejectedPath, Prior->Request) &&
         (!RetryOf(Metadata, *Prior) || (Fresh.Revision == Metadata.Revision &&
-            (!Exact(Fresh.PathSource, Prior->PathSource) || !Exact(Fresh.PathResult, Prior->PathResult))))) { return false; }
+            // A finite receipt has the action request but no result alias
+            // until the first complete proposal reaches this viewer.
+            (!Exact(Fresh.PathSource, Prior->PathSource) ||
+                (!Prior->PathResult.IsEmpty() && !Exact(Fresh.PathResult, Prior->PathResult)))))) { return false; }
     if (Prior && Metadata.Revision == Prior->Revision)
     {
         // Follows above already matched the new B projection to its own

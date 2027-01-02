@@ -13920,8 +13920,10 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
 
     // The finite choice and the typed path are distinct commands. A
     // second device can answer the path before our first projection GET.
-    for (bool bRetryElsewhere : {false, true})
+    enum class EInterruption { None, LostSelectionReceipt, LostProjection };
+    for (const auto Gap : {EInterruption::None, EInterruption::LostSelectionReceipt, EInterruption::LostProjection})
     {
+        const bool bRetryElsewhere = Gap != EInterruption::None;
         const auto Device = MakeShared<FLiveCoreSession>(Launch);
         const auto& Screen = Device->GetState();
         Reads.Reset();
@@ -13933,12 +13935,19 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         Wire::FCommandEnvelope ActionEnvelope496;
         if (!Wire::ReadCommandEnvelope(Access::PendingBody(Device.Get()), ActionEnvelope496, Error,
             Wire::EWireProfile::Contract49)) { return false; }
-        if (bRetryElsewhere && !Check(TEXT("a later path violation does not decide an uncertain selection"),
+        if (Gap == EInterruption::LostSelectionReceipt && !Check(TEXT("a later path violation does not decide an uncertain selection"),
             Access::Respond(Device.Get(), 0, {}) && Reconcile(Device.Get(), Reads, false, DrawJson(Session), true)))
         { return false; }
-        if (!Check(TEXT("the selection receipt permits a newer board or corrected proposal"),
+        if (!Check(TEXT("the receipt confirms the selection before granting any editor"),
             Access::Respond(Device.Get(), 200, Delivery(Control, Path, EReply::Accepted, ActionEnvelope496.CommandId, Action.Cursor())) &&
-            Screen.bLastCommandAccepted && NoActions(Screen) &&
+            Screen.bLastCommandAccepted && NoActions(Screen))) { return false; }
+        if (Gap == EInterruption::LostProjection)
+        {
+            if (!Access::Respond(Device.Get(), 503, {}) || !Device->CanRefresh() || !NoActions(Screen)) { return false; }
+            Device->Refresh();
+            if (!Access::Respond(Device.Get(), 200, DrawJson(Session))) { return false; }
+        }
+        if (!Check(TEXT("the selection receipt permits a newer board or corrected proposal"),
             Access::Respond(Device.Get(), 200, bRetryElsewhere ? PathView496(Retry) : WithMovedScouts(Setup(Control, After), 25)) &&
             Screen.Error.IsEmpty() && Screen.AcceptedActionCount == 1 &&
             (bRetryElsewhere ? Screen.Deployment && Screen.RequestId == Retry.Alias() :
