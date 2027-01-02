@@ -136,7 +136,7 @@ struct FLiveCoreOpeningChoices
 };
 
 // Public setup requests after the last ordinary placement, in Core's order.
-enum class EAfterDeployment496 : uint8 { None, RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, AfterDraw, Movement, Shooting, FollowingCommand, FollowingDrawn };
+enum class EAfterDeployment496 : uint8 { None, RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, AfterDraw, Movement, Shooting, FollowingCommand, FollowingDrawn, FollowingMovement };
 
 // One owner's active and discarded cards, as disclosed to this viewer.
 // A mission ID is unique within a hand, not across both players.
@@ -364,17 +364,27 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
         FString UseId, Mission, Window, Result;
         int32 Cost;
         bool bModified;
+        bool bFollowing;
         // Only Core can price an adjusted use. An unmodified use must
         // still agree with the base quote in a witnessed decision.
         bool MatchesBase(int64 Price) const { return bModified || Cost == Price; }
     };
     TMap<FString, FOrdersUse, FDefaultSetAllocator, TExactKey<FOrdersUse>> OrdersByRequest;
     int32 DrawCount = 0;
-    using FSpendMap = TMap<FString, int32, FDefaultSetAllocator, TExactKey<int32>>;
+    struct FSpend
+    {
+        int32 Cost;
+        bool bFollowing;
+    };
+    using FSpendMap = TMap<FString, FSpend, FDefaultSetAllocator, TExactKey<FSpend>>;
     FSpendMap ReplacementSpends;
     FString SubmittedRequest;
     int32 VictoryA = INDEX_NONE, VictoryB = INDEX_NONE;
-    TArray<FString> PaymentHistory;
+    TArray<FString> PaymentHistory, FollowingPaymentHistory;
+    TArray<FString>& HistoryFor(bool bFollowing)
+    {
+        return bFollowing ? FollowingPaymentHistory : PaymentHistory;
+    }
     // A hidden action can change public cards at the same visible revision.
     // Only one hand can be masked on a given projection.
     FString WithoutMaskedHand;
@@ -414,8 +424,9 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     }
     bool CanChoosePayment() const
     {
-        return AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw && !IssuedOptions.IsEmpty() &&
-            Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+        return (FollowingHand ? AfterDeployment == EAfterDeployment496::FollowingDrawn :
+                AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw) &&
+            !DecisionHand().IssuedOptions.IsEmpty() && Viewer.Equals(CardOwner(), ESearchCase::CaseSensitive) &&
             (DrawDecision.Equals(TEXT("use_stratagem"), ESearchCase::CaseSensitive) ||
              DrawDecision.Equals(TEXT("replace_tactical_secondary_mission"), ESearchCase::CaseSensitive));
     }
@@ -19779,8 +19790,8 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             Setup.Transactions.Add(Id, Digest);
             if (Exact(Kind, TEXT("stratagem_spend")))
             {
-                if (Amount >= 0 || bExempt || !Exact(Player, TEXT("player-a"))) { return false; }
-                Spends.Add(Id, -Amount);
+                if (Amount >= 0 || bExempt || !KnownPlayer(Player)) { return false; }
+                Spends.Add(Id, FLiveCoreSetup496::FSpend{-Amount, Exact(Player, TEXT("player-b"))});
                 Sources.Add(Id, Source);
             }
             else if (Amount < 0 || (Exact(Kind, TEXT("command_phase_start")) ? !bExempt :
@@ -19792,14 +19803,15 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
     {
         const auto Use = Item->Type == EJson::Object ? Item->AsObject() : nullptr;
         const auto Binding = Object(Use, TEXT("target_binding"));
-        FString Request, Window, Result, Option, Card, Id, Debit;
+        FString Request, Window, Result, Option, Card, Id, Debit, Player;
         int64 Cost = 0;
         bool bResolved;
         TArray<FString> Modifiers, SourcesOfModifiers;
         if (!IsString(Use, TEXT("stratagem_id"), TEXT("new-orders")) ||
             !IsString(Use, TEXT("handler_id"), TEXT("core:new-orders")) ||
             !IsString(Use, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:new-orders")) ||
-            !IsString(Use, TEXT("player_id"), TEXT("player-a")) || !IsString(Use, TEXT("active_player_id"), TEXT("player-a")) ||
+            !String(Use, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
+            !IsString(Use, TEXT("active_player_id"), *Player) ||
             !IsString(Use, TEXT("phase"), TEXT("command")) || !MatchesInteger(Use, TEXT("battle_round"), 1) ||
             !String(Use, TEXT("use_id"), Id) || !SafeId(Id) ||
             !String(Use, TEXT("request_id"), Request) || !ScoringAlias(Request, TEXT("view-request-")) ||
@@ -19807,7 +19819,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             !ScoringAlias(Window, TEXT("view-window-")) || !String(Use, TEXT("result_id"), Result) ||
             !ScoringAlias(Result, TEXT("view-result-")) || !String(Use, TEXT("selected_option_id"), Option) ||
             !IsString(Binding, TEXT("target_kind"), TEXT("tactical_secondary_card")) ||
-            !IsString(Binding, TEXT("target_player_id"), TEXT("player-a")) || !Null(Binding, TEXT("target_unit_instance_id")) ||
+            !IsString(Binding, TEXT("target_player_id"), *Player) || !Null(Binding, TEXT("target_unit_instance_id")) ||
             !String(Binding, TEXT("target_secondary_mission_id"), Card) || !SafeId(Card) || Binding->Values.Num() != 4 ||
             !Exact(Option, FString(Orders::Prefix) + Card) ||
             !ExactStrings(Use, TEXT("targeted_unit_instance_ids"), {}) || !ExactStrings(Use, TEXT("affected_unit_instance_ids"), {}) ||
@@ -19818,9 +19830,16 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             !StringIds<FExactIdKey>(Use, TEXT("command_point_modifier_source_ids"), SourcesOfModifiers) ||
             Modifiers.IsEmpty() != SourcesOfModifiers.IsEmpty() || SourcesOfModifiers.Num() > Modifiers.Num() ||
             !Revision(Use, TEXT("command_point_cost"), Cost) || Cost > MAX_int32) { return false; }
-        if (Cost == 0 ? !Null(Use, TEXT("command_point_transaction_id")) :
-            (!String(Use, TEXT("command_point_transaction_id"), Debit) || !Exact(Sources.FindRef(Debit), Id) ||
-                Spends.FindRef(Debit) != Cost || !Spends.Remove(Debit))) { return false; }
+        const bool bFollowing = Exact(Player, TEXT("player-b"));
+        if (Cost > 0)
+        {
+            if (!String(Use, TEXT("command_point_transaction_id"), Debit) || !Exact(Sources.FindRef(Debit), Id))
+            { return false; }
+            const auto* Spend = Spends.Find(Debit);
+            if (!Spend || Spend->bFollowing != bFollowing || Spend->Cost != Cost) { return false; }
+            Spends.Remove(Debit);
+        }
+        else if (!Null(Use, TEXT("command_point_transaction_id"))) { return false; }
         if (Setup.PublicUses.Contains(Id)) { return false; }
         // Compare the public fields across players without carrying a
         // request, window or result alias across credentials.
@@ -19832,8 +19851,8 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
         if (PublicDigest.IsEmpty()) { return false; }
         Setup.PublicUses.Add(Id, PublicDigest);
         Setup.OrdersByRequest.Add(Request, FLiveCoreSetup496::FOrdersUse{
-            Id, Card, Window, Result, static_cast<int32>(Cost), !Modifiers.IsEmpty()});
-        Setup.PaymentHistory.Add(FString::Printf(TEXT("New Orders: %s, %lld CP spent"), *TacticalTitle496(Card), Cost));
+            Id, Card, Window, Result, static_cast<int32>(Cost), !Modifiers.IsEmpty(), bFollowing});
+        Setup.HistoryFor(bFollowing).Add(FString::Printf(TEXT("New Orders: %s, %lld CP spent"), *TacticalTitle496(Card), Cost));
     }
     // 49.6 replacement debits carry the procedure's source prefix.
     // Core #926: leave the embedded identifier opaque and off the HUD.
@@ -19849,7 +19868,8 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             !Source.EndsWith(TEXT(":cp-spend"), ESearchCase::CaseSensitive) ||
             Source.Len() <= Prefix.Len() + FCString::Strlen(TEXT(":cp-spend"))) { return false; }
         Setup.ReplacementSpends.Add(Spend.Key, Spend.Value);
-        Setup.PaymentHistory.Add(FString::Printf(TEXT("Player A spent %d CP"), Spend.Value));
+        Setup.HistoryFor(Spend.Value.bFollowing).Add(FString::Printf(TEXT("Player %s spent %d CP"),
+            Spend.Value.bFollowing ? TEXT("B") : TEXT("A"), Spend.Value.Cost));
     }
     return true;
 }
@@ -19867,7 +19887,8 @@ static bool CurrentPoints496(const FLiveCoreState& State, const FLiveCoreSetup49
 static bool OpeningCards496(const FObject& View, const FObject& Request, FLiveCoreState& State,
     FLiveCoreSetup496& Setup, FDrawHand& Hand)
 {
-    const bool bFollowing = Setup.AfterDeployment == EAfterDeployment496::FollowingDrawn;
+    const bool bFollowing = Setup.AfterDeployment == EAfterDeployment496::FollowingDrawn ||
+        Setup.AfterDeployment == EAfterDeployment496::FollowingMovement;
     FLiveCoreHand496& Inventory = bFollowing ? Setup.FollowingHand.Emplace() : static_cast<FLiveCoreHand496&>(Setup);
     State.OpeningTacticalOwner = bFollowing ? TEXT("player-b") : TEXT("player-a");
     State.TacticalCards.Reset();
@@ -19933,6 +19954,15 @@ static bool OpeningCards496(const FObject& View, const FObject& Request, FLiveCo
     return true;
 }
 
+static void RestoreOpeningViewer(const FLiveCoreSetup496& Setup, FLiveCoreState& State)
+{
+    if (Setup.HasCards() && Exact(Setup.Viewer, TEXT("player-a")))
+    {
+        State.OpeningTacticalOwner = Setup.Viewer;
+        State.TacticalCards = Setup.PublicHand;
+    }
+}
+
 static bool Drawn496(const FObject& View, const FObject& Request, const FObject& Board,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, FLiveCoreState& State, FLiveCoreSetup496& Setup,
     const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
@@ -19945,11 +19975,7 @@ static bool Drawn496(const FObject& View, const FObject& Request, const FObject&
     if (Setup.FollowingHand)
     {
         Setup.MovementActor = Actor;
-        if (Setup.HasCards() && Exact(Setup.Viewer, TEXT("player-a")))
-        {
-            State.OpeningTacticalOwner = Setup.Viewer;
-            State.TacticalCards = Setup.PublicHand;
-        }
+        RestoreOpeningViewer(Setup, State);
     }
     if (Setup.HasIssuedChoice())
     {
@@ -20232,6 +20258,16 @@ static bool BattleOpening496(const FObject& View, const FObject& Models, const F
         if (!String(Request, TEXT("decision_type"), Setup.DrawDecision) ||
             !String(Request, TEXT("actor_id"), Setup.MovementActor) || !KnownPlayer(Setup.MovementActor) ||
             (!bReaction && !IsString(View, TEXT("active_player_id"), *Setup.MovementActor))) { return false; }
+        if (Exact(Setup.DrawDecision, Movement) && Exact(Setup.MovementActor, TEXT("player-b")))
+        {
+            Setup.AfterDeployment = EAfterDeployment496::FollowingMovement;
+            if (RevealedTactical(View, TEXT("player-b")))
+            {
+                FDrawHand Hand;
+                if (!OpeningCards496(View, Request, State, Setup, Hand)) { return false; }
+                RestoreOpeningViewer(Setup, State);
+            }
+        }
         if (bReaction) { return ReadReaction496(View, Request, Game, State, Setup, Delivery); }
         if (bPath) { return OpeningGroundPath(View, Request, Models, Board, State, Delivery, &Setup); }
         return ReadTurnChoices(View, Request, Board, Models, Options, Game, State, Setup, Delivery);
@@ -22541,8 +22577,9 @@ static bool BattleStatus(const FObject& Status, const FString& Viewer, FLiveCore
     if (Exact(Kind, Opening495::Movement) || Exact(Kind, Opening495::MovementAction) ||
         Exact(Kind, Opening495::MovementPath) || Exact(Kind, Opening495::Overwatch) || bShooting)
     {
-        View.AfterDeployment = bShooting ?
-            EAfterDeployment496::Shooting : EAfterDeployment496::Movement;
+        View.AfterDeployment = bShooting ? EAfterDeployment496::Shooting :
+            Exact(Kind, Opening495::Movement) && Exact(Actor, TEXT("player-b")) ?
+                EAfterDeployment496::FollowingMovement : EAfterDeployment496::Movement;
         View.MovementActor = Actor;
         View.DrawDecision = Kind;
         return KnownPlayer(Actor);
@@ -23011,7 +23048,7 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     // request cannot also be outstanding in this same projection.
     if (Current->OrdersByRequest.Contains(Current->Request) ||
         Current->DeclinedOrders.Contains(Current->Request) ||
-        (!Current->WindowId.IsEmpty() && Current->DeclinedOrders.FindKey(Current->WindowId))) { return false; }
+        (!Current->DecisionHand().WindowId.IsEmpty() && Current->DeclinedOrders.FindKey(Current->DecisionHand().WindowId))) { return false; }
     // This join is also mandatory on a fresh open with no Tactical hand.
     // Even a balanced ledger cannot supply a missing discard record.
     if (!Current->OrdersByRequest.IsEmpty() || !Current->ReplacementSpends.IsEmpty())
@@ -23020,13 +23057,22 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         // replacement also needs a discard but the ledger omits its
         // viewer-scoped link (#926). Check existence without assigning
         // an ambiguous debit to a card or interpreting its opaque ID.
-        auto Unclaimed = Current->DiscardedSources;
-        for (const auto& Use : Current->OrdersByRequest)
+        for (const bool bFollowing : {false, true})
         {
-            if (!Unclaimed.Remove(Use.Value.Mission) ||
-                Current->DeclinedOrders.Contains(Use.Key) || Current->DeclinedOrders.FindKey(Use.Value.Window)) { return false; }
+            const auto* Hand = Current->HandFor(bFollowing);
+            auto Unclaimed = Hand ? Hand->DiscardedSources : FLiveCoreHand496::FCardMap();
+            for (const auto& Use : Current->OrdersByRequest)
+            {
+                if (Use.Value.bFollowing != bFollowing) { continue; }
+                if (!Unclaimed.Remove(Use.Value.Mission) || Current->DeclinedOrders.Contains(Use.Key) ||
+                    Current->DeclinedOrders.FindKey(Use.Value.Window)) { return false; }
+            }
+            int32 Available = Unclaimed.Num();
+            for (const auto& Spend : Current->ReplacementSpends)
+            {
+                if (Spend.Value.bFollowing == bFollowing && --Available < 0) { return false; }
+            }
         }
-        if (Current->ReplacementSpends.Num() > Unclaimed.Num()) { return false; }
     }
     // The common reader checks uniqueness and validates every ID, label and
     // payload against the interaction. Require the complete 49.6 inventory.
@@ -23112,7 +23158,8 @@ static bool AdvancesBattle(const FLiveCoreSetup496& Next, const FLiveCoreSetup49
     if ((Earlier.AfterDeployment != EAfterDeployment496::AfterDraw &&
          Earlier.AfterDeployment != EAfterDeployment496::Movement && Earlier.AfterDeployment != EAfterDeployment496::Shooting &&
          Earlier.AfterDeployment != EAfterDeployment496::FollowingCommand &&
-         Earlier.AfterDeployment != EAfterDeployment496::FollowingDrawn) ||
+         Earlier.AfterDeployment != EAfterDeployment496::FollowingDrawn &&
+         Earlier.AfterDeployment != EAfterDeployment496::FollowingMovement) ||
         Next.AfterDeployment < Earlier.AfterDeployment || !Exact(Next.Viewer, Earlier.Viewer) ||
         !Exact(Next.Session, Earlier.Session) || !Exact(Next.Game, Earlier.Game) ||
         Next.Revision <= Earlier.Revision || !DistinctCheckpoint(Next, Earlier) ||
@@ -23196,7 +23243,7 @@ static bool FollowsBattleDecision(const FLiveCoreSetup496& Next, const FLiveCore
 // read. The receipt is already bound to this request and command ID. It
 // does not say which replacement Core chose, or whether it drew again.
 static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Receipt,
-    const FLiveCoreHand496& Updated, const FLiveCoreHand496& Sent)
+    const FLiveCoreHand496& Updated, const FLiveCoreHand496& Sent, bool bFollowing)
 {
     const FString& Id = Sent.SubmittedMission;
     const auto* Original = Sent.DrawSources.Find(Id);
@@ -23215,7 +23262,7 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     if (bOrders)
     {
         const auto* Use = Next.OrdersByRequest.Find(Receipt.SubmittedRequest);
-        if (!Use || !Use->MatchesBase(Sent.OfferedCost) ||
+        if (!Use || Use->bFollowing != bFollowing || !Use->MatchesBase(Sent.OfferedCost) ||
             !Exact(Use->Mission, Id) || !Exact(Use->Window, Sent.WindowId)) { return false; }
     }
     if (bOrders || bReplace)
@@ -23227,7 +23274,7 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
         for (const auto& Row : Next.ReplacementSpends)
         {
             if (Receipt.Transactions.Contains(Row.Key)) { continue; }
-            const bool bQuoted = bDebit && Row.Value == Sent.OfferedCost;
+            const bool bQuoted = bDebit && Row.Value.bFollowing == bFollowing && Row.Value.Cost == Sent.OfferedCost;
             if (!bLater && (!bQuoted || bMatched)) { return false; }
             bMatched |= bQuoted;
         }
@@ -23253,22 +23300,34 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
 // closer join for replacements. Never pick a card from an opaque debit.
 static bool NewPaymentEvidence(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    int32 Available = Next.DiscardedSources.Num() - Earlier.DiscardedSources.Num();
-    const bool bDiscard = Earlier.SubmittedOption.StartsWith(TEXT("discard:"), ESearchCase::CaseSensitive);
-    const bool bReplace = Earlier.SubmittedOption.StartsWith(MissionReplacement::Prefix, ESearchCase::CaseSensitive);
-    if (bDiscard || (bReplace && Earlier.OfferedCost == 0)) { --Available; }
-    for (const auto& Use : Next.OrdersByRequest)
-    {
-        if (Earlier.PublicUses.Contains(Use.Value.UseId)) { continue; }
-        if (Earlier.DiscardedSources.Contains(Use.Value.Mission) ||
-            ((bDiscard || bReplace) && Exact(Earlier.SubmittedMission, Use.Value.Mission))) { return false; }
-        --Available;
-    }
     for (const auto& Spend : Earlier.ReplacementSpends)
     {
-        if (Next.ReplacementSpends.FindRef(Spend.Key) != Spend.Value) { return false; }
+        const auto* Retained = Next.ReplacementSpends.Find(Spend.Key);
+        if (!Retained || Retained->Cost != Spend.Value.Cost || Retained->bFollowing != Spend.Value.bFollowing)
+        { return false; }
     }
-    return Next.ReplacementSpends.Num() - Earlier.ReplacementSpends.Num() <= Available;
+    for (const bool bFollowing : {false, true})
+    {
+        const auto* Hand = Next.HandFor(bFollowing);
+        const auto* Before = Earlier.HandFor(bFollowing);
+        int32 Available = (Hand ? Hand->DiscardedSources.Num() : 0) - (Before ? Before->DiscardedSources.Num() : 0);
+        const bool bDiscard = Before && Before->SubmittedOption.StartsWith(TEXT("discard:"), ESearchCase::CaseSensitive);
+        const bool bReplace = Before && Before->SubmittedOption.StartsWith(MissionReplacement::Prefix, ESearchCase::CaseSensitive);
+        if (bDiscard || (bReplace && Before->OfferedCost == 0)) { --Available; }
+        for (const auto& Use : Next.OrdersByRequest)
+        {
+            if (Use.Value.bFollowing != bFollowing || Earlier.PublicUses.Contains(Use.Value.UseId)) { continue; }
+            if (Before && (Before->DiscardedSources.Contains(Use.Value.Mission) ||
+                ((bDiscard || bReplace) && Exact(Before->SubmittedMission, Use.Value.Mission)))) { return false; }
+            --Available;
+        }
+        for (const auto& Spend : Next.ReplacementSpends)
+        {
+            if (Spend.Value.bFollowing == bFollowing && !Earlier.ReplacementSpends.Contains(Spend.Key)) { --Available; }
+        }
+        if (Available < 0) { return false; }
+    }
+    return true;
 }
 
 // Match each hand independently. A command, marker or result alias on one
@@ -23336,7 +23395,7 @@ static bool RetainedHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
     { return false; }
     if (bReceipt)
     {
-        if (!ConfirmCardAnswer(Next, Earlier, Current, Previous)) { return false; }
+        if (!ConfirmCardAnswer(Next, Earlier, Current, Previous, bFollowing)) { return false; }
         const bool bDiscard = Previous.SubmittedOption.StartsWith(TEXT("discard:"), ESearchCase::CaseSensitive) ||
             Previous.SubmittedOption.StartsWith(Orders::Prefix, ESearchCase::CaseSensitive) ||
             Previous.SubmittedOption.StartsWith(MissionReplacement::Prefix, ESearchCase::CaseSensitive);
@@ -23417,14 +23476,8 @@ static bool MatchesSelections(const FLiveCoreSetup496& Next, const FLiveCoreSetu
 
 static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    // A public target can advance on the other client. Require its
-    // confirmed marker on the owner view. The actor can also observe the
-    // advance without seeing the marker, but cannot invent a selection.
-    if (Earlier.AfterDeployment == EAfterDeployment496::FollowingDrawn &&
-        Next.AfterDeployment == Earlier.AfterDeployment && !Exact(Next.Viewer, Earlier.Viewer) &&
-        IsPublicPrompt(Earlier.DrawDecision) && !Earlier.IsTarget(true) &&
-        (!Exact(Earlier.DrawDecision, Next.DrawDecision) || !Exact(Earlier.MovementActor, Next.MovementActor)))
-    { return false; }
+    // Public choices can advance between viewer reads. Bind the actual
+    // selections, uses, debits and cards below, independent of offer order.
     if (!MatchesSelections(Next, Earlier, false) || !MatchesSelections(Next, Earlier, true)) { return false; }
     if (!Next.Digest.IsEmpty())
     {
@@ -23451,8 +23504,10 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         if (const auto* Used = Next.OrdersByRequest.Find(Earlier.Request))
         {
             if (!Exact(Earlier.DrawDecision, Opening495::NewOrders) ||
-                (!Earlier.Digest.IsEmpty() && (!Earlier.Offers(FString(Orders::Prefix) + Used->Mission) ||
-                    !Exact(Used->Window, Earlier.WindowId) || !Used->MatchesBase(Earlier.OfferedCost)))) { return false; }
+                (!Earlier.Digest.IsEmpty() && (Used->bFollowing != Earlier.FollowingHand.IsSet() ||
+                    !Earlier.Offers(FString(Orders::Prefix) + Used->Mission) ||
+                    !Exact(Used->Window, Earlier.DecisionHand().WindowId) ||
+                    !Used->MatchesBase(Earlier.DecisionHand().OfferedCost)))) { return false; }
         }
         for (const auto& Use : Earlier.OrdersByRequest)
         {
@@ -27452,7 +27507,7 @@ FString FLiveCoreState::OpeningTacticalSummary() const
         if (!Hand.GuardChoices.IsEmpty())
         {
             Summary += Hand.DiscardedSources.Contains(TEXT("burden-of-trust")) ?
-                FString(TEXT("\nPrevious guards")) : FString::Printf(TEXT("\nGuards: %d"), Hand.GuardChoices.Num());
+                FString(TEXT("\nPrevious guards")) : FString::Printf(TEXT("\nGuard decisions: %d"), Hand.GuardChoices.Num());
             for (const auto& Choice : Hand.GuardChoices) { Summary += GuardLabel496(*this, Choice, true); }
         }
     };
@@ -27464,6 +27519,8 @@ FString FLiveCoreState::OpeningTacticalSummary() const
     if (Setup496->FollowingHand)
     {
         Append(TEXT("B"), *Setup496->FollowingHand);
+        for (const auto& Entry : Setup496->FollowingPaymentHistory) { Summary += TEXT("
+") + Entry; }
     }
     return Summary;
 }
@@ -27871,6 +27928,10 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
             {
                 return FLiveCoreActionPrompt{TEXT("Shooting"), Exact(Setup496->MovementActor, TEXT("player-a")) ?
                     TEXT("Hand off to Player A for Shooting.") : TEXT("Hand off to Player B for Shooting.")};
+            }
+            if (Setup496->AfterDeployment == EAfterDeployment496::FollowingMovement)
+            {
+                return FLiveCoreActionPrompt{TEXT("Movement"), TEXT("Player B's Movement is read only.")};
             }
             if (Setup496->AfterDeployment == EAfterDeployment496::FollowingCommand)
             {
@@ -28589,10 +28650,10 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
             if (!Setup496 || !Setup496->CanChoosePayment()) { return {}; }
             const TCHAR* Prefix = bOrders ? Orders::Prefix : MissionReplacement::Prefix;
             const FString Card = Row.Id.RightChop(FCString::Strlen(Prefix));
-            if (!Setup496->DrawSources.Contains(Card)) { return {}; }
+            if (!Setup496->DecisionHand().DrawSources.Contains(Card)) { return {}; }
             const FString Title = TacticalTitle496(Card);
-            return bOrders ? FString::Printf(TEXT("New Orders: %s (base %lld CP)"), *Title, Setup496->OfferedCost) :
-                FString::Printf(TEXT("Replace %s (%lld CP)"), *Title, Setup496->OfferedCost);
+            return bOrders ? FString::Printf(TEXT("New Orders: %s (base %lld CP)"), *Title, Setup496->DecisionHand().OfferedCost) :
+                FString::Printf(TEXT("Replace %s (%lld CP)"), *Title, Setup496->DecisionHand().OfferedCost);
         }
         if (Setup496 && Exact(RequestType, Beacon))
         {
@@ -31286,6 +31347,18 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     Hand.bAdvancedPastAnswer = Latest->Revision > Outcome.Setup496->Revision;
                     Hand.SubmittedOption = SelectedId;
                     if (Prior->CanWhenDrawn()) { Hand.SubmittedMission = Prior->DecisionHand().PendingMission; }
+                    if (Prior->CanChoosePayment())
+                    {
+                        using namespace LiveCoreProtocol;
+                        Accepted->SubmittedRequest = Prior->Request;
+                        Hand.WindowId = Prior->DecisionHand().WindowId;
+                        Hand.OfferedCost = Prior->DecisionHand().OfferedCost;
+                        for (const TCHAR* Prefix : {Orders::Prefix, MissionReplacement::Prefix})
+                        {
+                            if (SelectedId.StartsWith(Prefix, ESearchCase::CaseSensitive))
+                            { Hand.SubmittedMission = SelectedId.RightChop(FCString::Strlen(Prefix)); break; }
+                        }
+                    }
                 }
                 Accepted->Transactions = Prior->Transactions;
                 Accepted->ReplacementSpends = Prior->ReplacementSpends;
@@ -31293,20 +31366,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->PublicUses = Prior->PublicUses;
                 Accepted->DeclinedOrders = Prior->DeclinedOrders;
                 if (Exact(SelectedId, LiveCoreProtocol::Orders::Decline))
-                { Accepted->DeclinedOrders.Add(Prior->Request, Prior->WindowId); }
+                { Accepted->DeclinedOrders.Add(Prior->Request, Prior->DecisionHand().WindowId); }
                 Accepted->OrdersByRequest = Prior->OrdersByRequest;
-                if (Prior->CanChoosePayment())
-                {
-                    using namespace LiveCoreProtocol;
-                    Accepted->SubmittedRequest = Prior->Request;
-                    Accepted->WindowId = Prior->WindowId;
-                    Accepted->OfferedCost = Prior->OfferedCost;
-                    for (const TCHAR* Prefix : {Orders::Prefix, MissionReplacement::Prefix})
-                    {
-                        if (SelectedId.StartsWith(Prefix, ESearchCase::CaseSensitive))
-                        { Accepted->SubmittedMission = SelectedId.RightChop(FCString::Strlen(Prefix)); break; }
-                    }
-                }
                 if (Prior->IsPath())
                 {
                     if (!Outcome.bAccepted && !Latest->IsPath())
