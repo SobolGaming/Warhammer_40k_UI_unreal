@@ -263,10 +263,10 @@ struct FLiveCoreScene
             if (Draft.Offer->IsPathMove())
             {
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
-                // Short vehicle and Ranger paths can fit entirely under the destination.
+                // Even a complete path can fit inside the destination marker on a short move.
                 // Raise the advisory line above the pink marker (top at 2.1 cm).
                 const double LiftCm = (Member.Rectangle.IsSet() || Member.Ellipse.IsSet() ||
-                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsBattleFocusMove()) ? 2.2 : 0.0;
+                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsNormalMove()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;

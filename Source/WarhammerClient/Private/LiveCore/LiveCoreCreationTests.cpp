@@ -13870,6 +13870,15 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         !State.bLastCommandAccepted && State.AcceptedActionCount == 0 && State.SessionRevision == Retry.Revision &&
         Reads.Num() == 1 && !Reads[0].bMutation && Reads[0].Path.EndsWith(TEXT("/projection")) &&
         Access::PendingBody(Client.Get()).IsEmpty() && NoActions(State))) { return false; }
+    // Both proposal copies can agree with each other yet cite a different
+    // action result. Fail closed until a new authenticated read matches.
+    const auto ChangedResult = PathView496(Retry).Replace(Action.ResultAlias(), ActionResult);
+    if (!Check(TEXT("correction must preserve the selected action and result"),
+        Access::Respond(Client.Get(), 200, ChangedResult) && !State.Error.IsEmpty() &&
+        NoActions(State) && Client->CanRefresh())) { return false; }
+    Client->Refresh();
+    if (!Check(TEXT("the retry header is still bound to the recorded violation"),
+        Access::Respond(Client.Get(), 200, DrawJson(Session)) && NoActions(State))) { return false; }
     if (!Check(TEXT("the server violation and unchanged starts accompany the fresh proposal"),
         Access::Respond(Client.Get(), 200, PathView496(Retry)) && State.Deployment && State.RequestId == Retry.Alias() &&
         State.Deployment->Members == Offer.Members && State.Error.Contains(TEXT("422")) &&
@@ -13889,6 +13898,11 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
     After.Revision += 7;
     const auto Accepted = Delivery(Control, After, EReply::Accepted, Corrected.CommandId, Retry.Cursor())
         .Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision"));
+    const auto BeforeLoss = Access::PendingBody(Client.Get());
+    if (!Check(TEXT("a lost success can be reconciled after the server advances"),
+        Access::Respond(Client.Get(), 0, {}) && State.bUnknown && State.bCanReconcile && NoActions(State) &&
+        Reconcile(Client.Get(), Reads, false, Delivery(Control, After), true) &&
+        Access::PendingBody(Client.Get()).Equals(BeforeLoss, ESearchCase::CaseSensitive))) { return false; }
     if (!Check(TEXT("the new unit offer waits for the authoritative moved board"),
         Access::Respond(Client.Get(), 200, Accepted) && State.bLastCommandAccepted && NoActions(State) &&
         Access::Respond(Client.Get(), 200, WithMovedScouts(Setup(Control, After), 25)) &&

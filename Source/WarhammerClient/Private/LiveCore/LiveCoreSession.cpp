@@ -30871,6 +30871,18 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
                 }
             }
             const auto Own = SetupViews.FindRef(ExpectedViewerPlayerId);
+            // A selected action is retired before the typed proposal arrives.
+            // Only this viewer's bound path may still reference that action.
+            // The same source/result may survive an issued correction.
+            if (Fresh && Fresh->IsPath() && Exact(Retired.Key, ExpectedViewerPlayerId) &&
+                (Retired.Value.Contains(Fresh->PathResult) ||
+                    (Retired.Value.Contains(Fresh->PathSource) &&
+                        (!Own || !Own->IsPath() || !Exact(Own->PathSource, Fresh->PathSource) ||
+                         (!Own->PathResult.IsEmpty() && !Exact(Own->PathResult, Fresh->PathResult)) ||
+                         (!Exact(Own->Request, Fresh->Request) &&
+                            (!PendingSetup || !LiveCoreProtocol::Setup496::RetryOf(*PendingSetup, *Own) ||
+                             !Exact(PendingSetup->Request, Fresh->Request)))))))
+            { bVerified = false; break; }
             if ((Fresh && Fresh->bPlacement && Retired.Value.Contains(Fresh->Selection) &&
                     (!Own || !Exact(Retired.Key, ExpectedViewerPlayerId) || !Exact(Own->Selection, Fresh->Selection))) ||
                 (Fresh && (Retired.Value.Contains(Fresh->Request) || Retired.Value.Contains(Fresh->SelectionResult))) ||
@@ -31442,7 +31454,9 @@ void FLiveCoreSession::ReconcileUnknown()
                         (Retained.ObservedPasses.IsEmpty() || Retained.ObservedPasses.Last()->Revision != Observed->Revision))
                     { Self->PendingCommand->ObservedPasses.Add(MoveTemp(Observed)); }
                 }
-                if (Retained.Deployment)
+                // A battle path carries its full proposal through journal replay.
+                // Only an initial placement can recover its original editor here.
+                if (Retained.Deployment && !Retained.bBattleDecision)
                 {
                     // Only one replay may follow a bare placement rejection.
                     // An accepted command can advance metadata before its receipt
