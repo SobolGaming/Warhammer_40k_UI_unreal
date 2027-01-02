@@ -136,7 +136,7 @@ struct FLiveCoreOpeningChoices
 };
 
 // Public setup requests after the last ordinary placement, in Core's order.
-enum class EAfterDeployment496 : uint8 { None, RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, AfterDraw, Movement, Shooting, FollowingCommand, FollowingDrawn, FollowingMovement };
+enum class EAfterDeployment496 : uint8 { None, RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, AfterDraw, Movement, Shooting, FollowingCommand, FollowingDrawn, FollowingMovement, FollowingShooting };
 
 // One owner's active and discarded cards, as disclosed to this viewer.
 // A mission ID is unique within a hand, not across both players.
@@ -257,6 +257,8 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     // Only the actor retains actionable rows. A receipt carries its selection
     // until the corresponding full projection can confirm the selected unit.
     FString MovementActor, MovementUnit;
+    TArray<FString> TurnOptions;
+    FString ShootingSummary;
     // Only compare these aliases within the authenticated viewer's namespace.
     // The original action/result survive a rejected path. Its proposal does not.
     FString PathSource, PathResult, RejectedPath;
@@ -303,9 +305,18 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
             }
         }
     }
+    static EAfterDeployment496 TurnStep(bool bTurnB, bool bShooting)
+    {
+        if (bShooting) { return bTurnB ? EAfterDeployment496::FollowingShooting : EAfterDeployment496::Shooting; }
+        return bTurnB ? EAfterDeployment496::FollowingMovement : EAfterDeployment496::Movement;
+    }
+    bool IsMovement() const
+    {
+        return AfterDeployment == EAfterDeployment496::Movement || AfterDeployment == EAfterDeployment496::FollowingMovement;
+    }
     bool IsPath() const
     {
-        return AfterDeployment == EAfterDeployment496::Movement &&
+        return IsMovement() &&
             DrawDecision.Equals(TEXT("submit_movement_proposal"), ESearchCase::CaseSensitive);
     }
     // Both viewers see the public unit choices. Retire superseded lists even
@@ -327,7 +338,7 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     FString ReactionTurnOwner, ReactionRecord;
     bool IsReaction() const
     {
-        return AfterDeployment == EAfterDeployment496::Movement &&
+        return IsMovement() &&
             DrawDecision.Equals(TEXT("submit_stratagem_target_proposal"), ESearchCase::CaseSensitive);
     }
     // A journal can pair a later reaction header with the earlier New
@@ -351,7 +362,7 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     }
     bool CanChooseMovement() const
     {
-        return AfterDeployment == EAfterDeployment496::Movement && !IsReaction() &&
+        return IsMovement() && !IsReaction() &&
             !MovementActor.IsEmpty() && Viewer.Equals(MovementActor, ESearchCase::CaseSensitive);
     }
     int32 CommandA = INDEX_NONE, CommandB = INDEX_NONE;
@@ -420,7 +431,8 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     }
     bool Offers(const FString& Id) const
     {
-        return DecisionHand().IssuedOptions.ContainsByPredicate([&](const FString& Key) { return Key.Equals(Id, ESearchCase::CaseSensitive); });
+        const auto& Rows = IsMovement() || CanChooseShooting() ? TurnOptions : DecisionHand().IssuedOptions;
+        return Rows.ContainsByPredicate([&](const FString& Key) { return Key.Equals(Id, ESearchCase::CaseSensitive); });
     }
     bool CanChoosePayment() const
     {
@@ -12647,7 +12659,7 @@ static bool SessionIdentity(const FObject& Source, const FString& Viewer, bool b
             if (!Opening495::PathRetry(Status, View.Request, View.RejectedPath, View.MovementActor, &View))
             { return false; }
             View.DrawDecision = TEXT("submit_movement_proposal");
-            View.AfterDeployment = EAfterDeployment496::Movement;
+            View.AfterDeployment = FLiveCoreSetup496::TurnStep(Exact(View.MovementActor, TEXT("player-b")), false);
             View.bDeployment = View.bPlaced = true;
             View.Selections = 2;
         }
@@ -19885,10 +19897,8 @@ static bool CurrentPoints496(const FLiveCoreState& State, const FLiveCoreSetup49
 // 49.6 publishes the active hand and past discards together. Bind each
 // record by owner and mission, independently of its position or result alias.
 static bool OpeningCards496(const FObject& View, const FObject& Request, FLiveCoreState& State,
-    FLiveCoreSetup496& Setup, FDrawHand& Hand)
+    FLiveCoreSetup496& Setup, FDrawHand& Hand, bool bFollowing)
 {
-    const bool bFollowing = Setup.AfterDeployment == EAfterDeployment496::FollowingDrawn ||
-        Setup.AfterDeployment == EAfterDeployment496::FollowingMovement;
     FLiveCoreHand496& Inventory = bFollowing ? Setup.FollowingHand.Emplace() : static_cast<FLiveCoreHand496&>(Setup);
     State.OpeningTacticalOwner = bFollowing ? TEXT("player-b") : TEXT("player-a");
     State.TacticalCards.Reset();
@@ -19969,7 +19979,8 @@ static bool Drawn496(const FObject& View, const FObject& Request, const FObject&
 {
     FDrawHand Hand;
     FString Actor;
-    if (!OpeningCards496(View, Request, State, Setup, Hand)) { return false; }
+    if (!OpeningCards496(View, Request, State, Setup, Hand, Setup.AfterDeployment == EAfterDeployment496::FollowingDrawn))
+    { return false; }
     FLiveCoreHand496& Inventory = Setup.FollowingHand ? *Setup.FollowingHand : static_cast<FLiveCoreHand496&>(Setup);
     if (!DrawFollowup(View, Request, Board, Options, Game, false, State, Hand, Actor, &Inventory)) { return false; }
     if (Setup.FollowingHand)
@@ -20019,7 +20030,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     const bool bUnit = Exact(Setup.DrawDecision, Movement);
     const bool bAction = Exact(Setup.DrawDecision, MovementAction);
     const bool bType = Exact(Setup.DrawDecision, ShootType);
-    const bool bShooting = Setup.AfterDeployment == EAfterDeployment496::Shooting;
+    const bool bShooting = !bUnit && !bAction;
     TArray<FString> Types;
     const auto Payload = Object(Request, TEXT("payload"));
     if (Options.IsEmpty() || !State.Options.IsEmpty() ||
@@ -20149,6 +20160,19 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     if (!Turn) { return false; }
     if (!Setup.CanChooseMovement() && !Setup.CanChooseShooting())
     {
+        if (Setup.AfterDeployment == EAfterDeployment496::FollowingShooting)
+        {
+            Setup.ShootingSummary = TEXT("Player B's Shooting is read only.");
+            if (Exact(State.ViewerPlayerId, Actor))
+            {
+                for (const auto& Row : State.Options)
+                {
+                    Setup.ShootingSummary += TEXT("\n") + Row.Label;
+                    if (Row.OfferedUnit && !Row.Label.Contains(Row.Id, ESearchCase::CaseSensitive))
+                    { Setup.ShootingSummary += TEXT("   /   ") + Row.Id; }
+                }
+            }
+        }
         State.RequestId.Reset();
         State.RequestType.Reset();
         State.Options.Reset();
@@ -20166,7 +20190,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     for (int32 Index = 0; Index < State.Options.Num(); ++Index)
     {
         const auto& Row = State.Options[Index];
-        if (Row.bAvailable) { Setup.IssuedOptions.Add(Row.Id); }
+        if (Row.bAvailable) { Setup.TurnOptions.Add(Row.Id); }
         Offer->Options[Index].Scout = Delivery;
         Offer->Options[Index].MovementUnit = Row.OfferedUnit;
     }
@@ -20250,23 +20274,24 @@ static bool BattleOpening496(const FObject& View, const FObject& Models, const F
     if (Setup.bTacticalDraw && (bMovement || bShooting || bFollowing))
     {
         FDrawHand Hand;
-        if (!OpeningCards496(View, Request, State, Setup, Hand)) { return false; }
+        if (!OpeningCards496(View, Request, State, Setup, Hand, false)) { return false; }
     }
     if (bMovement || bShooting)
     {
-        Setup.AfterDeployment = bMovement ? EAfterDeployment496::Movement : EAfterDeployment496::Shooting;
         if (!String(Request, TEXT("decision_type"), Setup.DrawDecision) ||
             !String(Request, TEXT("actor_id"), Setup.MovementActor) || !KnownPlayer(Setup.MovementActor) ||
             (!bReaction && !IsString(View, TEXT("active_player_id"), *Setup.MovementActor))) { return false; }
-        if (Exact(Setup.DrawDecision, Movement) && Exact(Setup.MovementActor, TEXT("player-b")))
+        // Classify the turn from the projection. During Fire Overwatch
+        // the player answering the request is the other participant.
+        const bool bTurnB = IsString(View, TEXT("active_player_id"), TEXT("player-b"));
+        if (bReaction && !IsString(View, TEXT("active_player_id"),
+            Exact(Setup.MovementActor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a"))) { return false; }
+        Setup.AfterDeployment = FLiveCoreSetup496::TurnStep(bTurnB, bShooting);
+        if (bTurnB && RevealedTactical(View, TEXT("player-b")))
         {
-            Setup.AfterDeployment = EAfterDeployment496::FollowingMovement;
-            if (RevealedTactical(View, TEXT("player-b")))
-            {
-                FDrawHand Hand;
-                if (!OpeningCards496(View, Request, State, Setup, Hand)) { return false; }
-                RestoreOpeningViewer(Setup, State);
-            }
+            FDrawHand Hand;
+            if (!OpeningCards496(View, Request, State, Setup, Hand, true)) { return false; }
+            RestoreOpeningViewer(Setup, State);
         }
         if (bReaction) { return ReadReaction496(View, Request, Game, State, Setup, Delivery); }
         if (bPath) { return OpeningGroundPath(View, Request, Models, Board, State, Delivery, &Setup); }
@@ -22577,9 +22602,10 @@ static bool BattleStatus(const FObject& Status, const FString& Viewer, FLiveCore
     if (Exact(Kind, Opening495::Movement) || Exact(Kind, Opening495::MovementAction) ||
         Exact(Kind, Opening495::MovementPath) || Exact(Kind, Opening495::Overwatch) || bShooting)
     {
-        View.AfterDeployment = bShooting ? EAfterDeployment496::Shooting :
-            Exact(Kind, Opening495::Movement) && Exact(Actor, TEXT("player-b")) ?
-                EAfterDeployment496::FollowingMovement : EAfterDeployment496::Movement;
+        // This header omits the active player. Fire Overwatch names the
+        // responder. Require the matching turn owner in the paired read.
+        const bool bTurnB = Exact(Actor, TEXT("player-b")) != Exact(Kind, Opening495::Overwatch);
+        View.AfterDeployment = FLiveCoreSetup496::TurnStep(bTurnB, bShooting);
         View.MovementActor = Actor;
         View.DrawDecision = Kind;
         return KnownPlayer(Actor);
@@ -23155,11 +23181,7 @@ static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSet
 // checks the board, balances, hand, confirmed decisions and any paid target.
 static bool AdvancesBattle(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    if ((Earlier.AfterDeployment != EAfterDeployment496::AfterDraw &&
-         Earlier.AfterDeployment != EAfterDeployment496::Movement && Earlier.AfterDeployment != EAfterDeployment496::Shooting &&
-         Earlier.AfterDeployment != EAfterDeployment496::FollowingCommand &&
-         Earlier.AfterDeployment != EAfterDeployment496::FollowingDrawn &&
-         Earlier.AfterDeployment != EAfterDeployment496::FollowingMovement) ||
+    if (Earlier.AfterDeployment < EAfterDeployment496::AfterDraw ||
         Next.AfterDeployment < Earlier.AfterDeployment || !Exact(Next.Viewer, Earlier.Viewer) ||
         !Exact(Next.Session, Earlier.Session) || !Exact(Next.Game, Earlier.Game) ||
         Next.Revision <= Earlier.Revision || !DistinctCheckpoint(Next, Earlier) ||
@@ -23339,8 +23361,11 @@ static bool RetainedHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
     const bool bSameCards = SamePublicCards(Current, Previous);
     const bool bOwner = Exact(Next.Viewer, bFollowing ? TEXT("player-b") : TEXT("player-a"));
     const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
-    if (!bFollowing && Earlier.AfterDeployment >= EAfterDeployment496::FollowingCommand && !bSameCards)
-    { return false; }
+    // A payment receipt can already point to Movement while carrying
+    // the prior hand. Its first full read must confirm the paid discard.
+    if (!bSameCards && (bFollowing ?
+        !Earlier.Digest.IsEmpty() && Earlier.AfterDeployment >= EAfterDeployment496::FollowingMovement :
+        Earlier.AfterDeployment >= EAfterDeployment496::FollowingCommand)) { return false; }
     for (const auto& Row : Previous.DiscardedSources)
     {
         const auto* Source = Current.DiscardedSources.Find(Row.Key);
@@ -27928,9 +27953,9 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
                 return FLiveCoreActionPrompt{TEXT("Shooting"), Exact(Setup496->MovementActor, TEXT("player-a")) ?
                     TEXT("Hand off to Player A for Shooting.") : TEXT("Hand off to Player B for Shooting.")};
             }
-            if (Setup496->AfterDeployment == EAfterDeployment496::FollowingMovement)
+            if (Setup496->AfterDeployment == EAfterDeployment496::FollowingShooting)
             {
-                return FLiveCoreActionPrompt{TEXT("Movement"), TEXT("Player B's Movement is read only.")};
+                return FLiveCoreActionPrompt{TEXT("Shooting"), *Setup496->ShootingSummary};
             }
             if (Setup496->AfterDeployment == EAfterDeployment496::FollowingCommand)
             {
@@ -27954,7 +27979,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
                 return FLiveCoreActionPrompt{TEXT("Fire Overwatch"), Exact(Setup496->MovementActor, TEXT("player-a")) ?
                     TEXT("Hand off to Player A for Fire Overwatch.") : TEXT("Hand off to Player B for Fire Overwatch.")};
             }
-            if (Setup496->AfterDeployment == EAfterDeployment496::Movement)
+            if (Setup496->IsMovement())
             {
                 return FLiveCoreActionPrompt{TEXT("Movement"),
                     Exact(Setup496->MovementActor, TEXT("player-a")) ?
@@ -31539,9 +31564,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
                 const auto& Prior = *Known.Value;
                 if (!Prior.PendingMoveUnit.IsEmpty())
                 { ObservedMovement = &Prior; break; }
-                if (Prior.AfterDeployment == EAfterDeployment496::Movement && Prior.Digest.IsEmpty())
+                if (Prior.IsMovement() && Prior.Digest.IsEmpty())
                 { ObservedMovement = nullptr; break; }
-                if (PendingSetup && Prior.AfterDeployment == EAfterDeployment496::Movement && !RetiredSetupCheckpoint(Prior) &&
+                if (PendingSetup && Prior.IsMovement() && !RetiredSetupCheckpoint(Prior) &&
                     !Prior.IsReaction() && Exact(Prior.MovementActor, TurnOwner) &&
                     (!Exact(Prior.Viewer, Fresh->Viewer) || Fresh->Revision > Prior.Revision))
                 { ObservedMovement = &Prior; }
