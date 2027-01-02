@@ -665,17 +665,17 @@ static bool WhenDrawnRows496(const FLiveCoreState& View, const FLiveCoreActionPr
     return !View.Options.IsEmpty();
 }
 
-// Exercise every priced button without buying one in the free-answer game.
-// The two graphical games take the paid alternatives. Never derive a price
-// or the eligible subset from the number of active cards.
-static bool PriceRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, bool bOrders, int32& FreeIndex)
+// Check the same buttons for either actor. The caller can request the first
+// issued target or the explicit decline, independent of display order.
+static bool PriceRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, bool bOrders,
+    int32& ChoiceIndex, FString* BuyTitle = nullptr)
 {
     using LiveCoreFormations495Integration::Same;
-    if (!Same(Prompt.Title, bOrders ? TEXT("New Orders") : TEXT("Tactical replacement")) ||
+    if (!Same(View.ViewerPlayerId, View.OpeningTacticalOwner) ||
+        !Same(Prompt.Title, bOrders ? TEXT("New Orders") : TEXT("Tactical replacement")) ||
         !Same(View.RequestType, bOrders ? TEXT("use_stratagem") : TEXT("replace_tactical_secondary_mission")))
     { return false; }
-    FreeIndex = INDEX_NONE;
-    bool bPriced = false;
+    int32 FreeIndex = INDEX_NONE, TargetIndex = INDEX_NONE;
     for (int32 Index = 0; Index < View.Options.Num(); ++Index)
     {
         const auto& Row = View.Options[Index];
@@ -696,9 +696,14 @@ static bool PriceRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt
         const int32 PriceEnd = Button.Find(TEXT(" CP"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
         if (!Title || !Button.Contains(*Title, ESearchCase::CaseSensitive) ||
             PriceEnd <= 0 || !FChar::IsDigit(Button[PriceEnd - 1])) { return false; }
-        bPriced = true;
+        if (TargetIndex == INDEX_NONE)
+        {
+            TargetIndex = Index;
+            if (BuyTitle) { *BuyTitle = *Title; }
+        }
     }
-    return bPriced && FreeIndex != INDEX_NONE;
+    ChoiceIndex = BuyTitle && TargetIndex != INDEX_NONE ? TargetIndex : FreeIndex;
+    return FreeIndex != INDEX_NONE && (!bOrders || TargetIndex != INDEX_NONE);
 }
 
 // A public objective names the other actor. Private prompts name no choice.
@@ -841,12 +846,20 @@ static bool SelectionRows496(const FLiveCoreState& View, const FLiveCoreActionPr
     return Selected.Index != INDEX_NONE && Same(Prompt.Detail, Detail);
 }
 
-static bool GuardHistory496(const FLiveCoreState& View, const TArray<FSelection496>& Submitted, bool bOwner, FString& Summary)
+static bool GuardHistory496(const FLiveCoreState& View, const TArray<FSelection496>& Submitted, bool bOwner,
+    FString& GuardLines, FString& Summary)
 {
     const auto Choices = View.GuardChoices496();
     if (!bOwner || Submitted.IsEmpty()) { return Choices.IsEmpty(); }
+    if (!ActiveTitle496(View, TEXT("burden-of-trust")))
+    {
+        // Historical rows retain the owner's last verified display, but do
+        // not repopulate the active selection accessor.
+        Summary += TEXT("\nPrevious guards") + GuardLines;
+        return Choices.IsEmpty() && !GuardLines.IsEmpty();
+    }
     if (Choices.Num() != Submitted.Num()) { return false; }
-    Summary += FString::Printf(TEXT("\nGuards: %d"), Choices.Num());
+    GuardLines.Reset();
     // Check membership independently of result ordering. Render the exact
     // sequence Core returned, including each explicitly skipped marker.
     TSet<FString> Seen;
@@ -856,26 +869,29 @@ static bool GuardHistory496(const FLiveCoreState& View, const TArray<FSelection4
         { return LiveCoreFormations495Integration::Same(Choice, Row.Id); });
         if (!Answer || Seen.Contains(Answer->Objective)) { return false; }
         Seen.Add(Answer->Objective);
-        Summary += TEXT("\n") + MarkerName496(Answer->Objective) + TEXT(": ") +
+        GuardLines += TEXT("\n") + MarkerName496(Answer->Objective) + TEXT(": ") +
             (Answer->Unit.IsEmpty() ? FString(TEXT("Skip")) : SelectionName496(View, Answer->Unit));
     }
+    Summary += FString::Printf(TEXT("\nGuard decisions: %d"), Choices.Num()) + GuardLines;
     return true;
 }
 
 // Compare public titles separately from the owner's private selections
 // and the objective the other actor may remember from a local receipt.
 static bool SelectionHistory496(const FLiveCoreState& View, bool bFollowing, const FString& Target,
-    const FString& Beacon, const TArray<FSelection496>& Guards, FString& PublicSummary)
+    const FString& Beacon, const TArray<FSelection496>& Guards, FString& GuardLines, FString& PublicSummary)
 {
     using LiveCoreFormations495Integration::Same;
     const bool bOwner = Same(View.ViewerPlayerId, View.OpeningTacticalOwner);
-    const FString ExpectedBeacon = bOwner ? Beacon : FString();
+    const bool bActiveTarget = !Target.IsEmpty() && ActiveTitle496(View, TEXT("a-tempting-target"));
+    const bool bActiveBeacon = bOwner && !Beacon.IsEmpty() && ActiveTitle496(View, TEXT("beacon"));
     FString Selections;
-    if (!Target.IsEmpty()) { Selections += TEXT("\nTarget: ") + Target; }
-    if (!ExpectedBeacon.IsEmpty()) { Selections += TEXT("\nBeacon: ") + SelectionName496(View, ExpectedBeacon); }
-    PublicSummary = View.OpeningTacticalSummary();
-    return Same(View.TemptingObjective496(bFollowing), Target) && View.TemptingObjective496(!bFollowing).IsEmpty() &&
-        Same(View.BeaconUnit496(), ExpectedBeacon) && GuardHistory496(View, Guards, bOwner, Selections) &&
+    if (!Target.IsEmpty()) { Selections += (bActiveTarget ? TEXT("\nTarget: ") : TEXT("\nPrevious target: ")) + Target; }
+    if (bOwner && !Beacon.IsEmpty())
+    { Selections += (bActiveBeacon ? TEXT("\nBeacon: ") : TEXT("\nPrevious Beacon: ")) + SelectionName496(View, Beacon); }
+    return Same(View.TemptingObjective496(bFollowing), bActiveTarget ? Target : FString()) &&
+        View.TemptingObjective496(!bFollowing).IsEmpty() && Same(View.BeaconUnit496(), bActiveBeacon ? Beacon : FString()) &&
+        GuardHistory496(View, Guards, bOwner, GuardLines, Selections) &&
         (Selections.IsEmpty() || PublicSummary.RemoveFromEnd(Selections, ESearchCase::CaseSensitive));
 }
 
@@ -1081,7 +1097,7 @@ struct FReserveRoute
         SelectedDeepA, OverwatchA, OverwatchB, RefreshOverwatchB,
         ShootingB, RefreshShootingB, ShootingA, RefreshShootingA,
         ShotTypeA, WatchTypeB, ReturnTypeA, RemainingShooterA, EndedA, RefreshEndedA, CommandB, RefreshCommandB,
-        FollowingDrawB, RefreshFollowingDrawB, FollowingDrawA, RefreshFollowingDrawA, MaskedChoiceA, ReturnChoiceB,
+        FollowingDrawB, RefreshFollowingDrawB, FollowingDrawA, RefreshFollowingDrawA, InspectChoiceA, ReturnChoiceB,
         FollowingTargetA, RefreshFollowingTargetA, ReturnOwnerB, RefreshOwnerB
     };
     EStep Step = EStep::Start;
@@ -1100,7 +1116,9 @@ struct FReserveRoute
     FFiniteRequests496 CardRequestsA, CardRequestsB, TurnRequestsA;
     TArray<FSelection496> GuardAnswers;
     ECardView PublicCardView = ECardView::Unknown;
-    FString TargetObjective, BeaconUnit;
+    FString TargetObjective, BeaconUnit, GuardLines, PaidTitle;
+    int32 PaidCommandPoints = INDEX_NONE;
+    bool bPaidOrders = false, bInspectedPayment = false;
     int32 Kept = 0, Declined = 0, LastPostsB = 0, TurnPosts = 0, FollowingWhen = 0, FollowingAccepted = 0;
     bool bMandatoryRedraw = false, bMaskedB = false;
     TSharedPtr<FLiveCoreSession> ReceiptClient;
@@ -1534,7 +1552,7 @@ struct FReserveRoute
         const bool bFollowingB = Step == EStep::FollowingDrawB || Step == EStep::RefreshFollowingDrawB ||
             Step == EStep::ReturnChoiceB || Step == EStep::ReturnOwnerB || Step == EStep::RefreshOwnerB;
         const bool bFollowingResult = bFollowingB || bFollowingReceipt || Step == EStep::FollowingDrawA ||
-            Step == EStep::RefreshFollowingDrawA || Step == EStep::MaskedChoiceA;
+            Step == EStep::RefreshFollowingDrawA || Step == EStep::InspectChoiceA;
         const bool bCommandB = bEndedA || bDrawingB || bFollowingResult;
         const bool bReceipt = Step == EStep::HiddenB || Step == EStep::RemainingA || Step == EStep::DeployA ||
             Step == EStep::PlacementB || Step == EStep::PlacedB || Step == EStep::RefreshPlacedB ||
@@ -1635,8 +1653,10 @@ struct FReserveRoute
         const bool bBeaconB = bFollowingResult && bB && Same(View.RequestType, TEXT("select_beacon_unit"));
         const bool bGuardB = bFollowingResult && bB && Same(View.RequestType, TEXT("select_burden_of_trust_guard"));
         const bool bPrivateB = bWhenB || bBeaconB || bGuardB;
+        const bool bOrdersB = bFollowingResult && bB && Same(View.RequestType, TEXT("use_stratagem"));
+        const bool bPaymentB = bOrdersB || (bFollowingResult && bB && Same(View.RequestType, TEXT("replace_tactical_secondary_mission")));
         const bool bTargetA = bFollowingResult && !bB && Same(View.RequestType, TEXT("select_tempting_target_objective"));
-        const auto Deployment = bPrivateB || bTarget ? EDeploymentView::CardActionB :
+        const auto Deployment = bPrivateB || bPaymentB || bTarget ? EDeploymentView::CardActionB :
             bTargetA ? EDeploymentView::CardAction :
             bFollowingResult ? EDeploymentView::FollowingDrawResult : bCommandB ? EDeploymentView::DrawB :
             bOverwatch ? EDeploymentView::FireOverwatch : bShooting ? EDeploymentView::Shooting :
@@ -1669,7 +1689,7 @@ struct FReserveRoute
                 Posts == (bCompleteNow ? 3 : 4) + (bSelecting ? 0 : 1) + (bPlaced ? 1 : 0) +
                     2 * PlacedAlpha.Num() + (bSelectedA ? 1 : 0) + Rejected + Completions + (bDrawn ? 1 : 0) +
                     Kept + int32(bTargeted) + int32(bBeaconSelected) + GuardAnswers.Num() + Declined + TurnPosts +
-                    int32(bShooting || bCommandB) + int32(bFollowingResult) + FollowingWhen))
+                    int32(bShooting || bCommandB) + int32(bFollowingResult) + FollowingWhen + int32(!PaidTitle.IsEmpty())))
             { return Stop(); }
             if (Step == EStep::DeployA)
             {
@@ -1729,7 +1749,7 @@ struct FReserveRoute
                     Step == EStep::ReviewPathA || Step == EStep::MovedA || Step == EStep::SelectedDeepA ||
                     Step == EStep::OverwatchA || Step == EStep::OverwatchB || Step == EStep::ShootingB || Step == EStep::ShootingA ||
                     Step == EStep::ShotTypeA || Step == EStep::WatchTypeB || Step == EStep::RemainingShooterA ||
-                    Step == EStep::EndedA || Step == EStep::CommandB || Step == EStep::FollowingDrawA || Step == EStep::MaskedChoiceA;
+                    Step == EStep::EndedA || Step == EStep::CommandB || Step == EStep::FollowingDrawA || Step == EStep::InspectChoiceA;
                 // Successive masked deliveries can show changed cards at the
                 // same visible revision. B already saw its own Target receipt.
                 const bool bSawTacticalCommand = bFollowingPost || Step == EStep::ReturnOwnerB ||
@@ -1820,10 +1840,15 @@ struct FReserveRoute
                 {
                     const auto& Points = View.PublicPoints;
                     const int32 CommandPoints = bCommandB ? 2 : bBattle ? 1 : 0;
-                    if (!Test.TestTrue(TEXT("Both boards preserve the public balances through Shooting and B's draw"),
+                    // Observe the actual debit once. Both viewers must keep this
+                    // balance and the corresponding receipt through later reads.
+                    if (Points && !PaidTitle.IsEmpty() && PaidCommandPoints == INDEX_NONE)
+                    { PaidCommandPoints = CommandPoints - Points->CommandB; }
+                    const int32 Spent = PaidTitle.IsEmpty() ? 0 : PaidCommandPoints;
+                    if (!Test.TestTrue(TEXT("Only B's paid answer changes the public balances after the following draw"),
                         Points && Same(Points->SessionId, View.SessionId) && Same(Points->ViewerPlayerId, View.ViewerPlayerId) &&
                         Points->Revision == View.ProjectionRevision && Points->ProjectionVersion == View.ProjectionVersion &&
-                        Points->CommandA == CommandPoints && Points->CommandB == CommandPoints &&
+                        Spent >= 0 && Points->CommandA == CommandPoints && Points->CommandB == CommandPoints - Spent &&
                         Points->VictoryA == 0 && Points->VictoryB == 0 && Points->TurnEndAwards.IsEmpty())) { return Stop(); }
                 }
                 if (Deployment == EDeploymentView::DrawA || Deployment == EDeploymentView::DrawB)
@@ -1981,9 +2006,17 @@ struct FReserveRoute
                                 !Cards[Index].IsEmpty() && Same(Cards[Index], DrawnTitles[Index]))) { return Stop(); }
                         }
                         const FString ExpectedTarget = Step == EStep::ReopenDrawnB ? FString() : TargetObjective;
-                        FString PublicSummary;
+                        FString PublicSummary = View.OpeningTacticalSummary();
+                        if (!PaidTitle.IsEmpty() && (bPaidOrders || PaidCommandPoints > 0))
+                        {
+                            const FString Debit = bPaidOrders ?
+                                FString::Printf(TEXT("\nNew Orders: %s, %d CP spent"), *PaidTitle, PaidCommandPoints) :
+                                FString::Printf(TEXT("\nPlayer B spent %d CP"), PaidCommandPoints);
+                            if (!Test.TestTrue(TEXT("B's public payment matches the confirmed balance"),
+                                PublicSummary.RemoveFromEnd(Debit, ESearchCase::CaseSensitive))) { return Stop(); }
+                        }
                         if (!Test.TestTrue(TEXT("Only the owner sees carrier and guard history. Target stays with the correct hand"),
-                            SelectionHistory496(View, bFollowingResult, ExpectedTarget, BeaconUnit, GuardAnswers, PublicSummary)))
+                            SelectionHistory496(View, bFollowingResult, ExpectedTarget, BeaconUnit, GuardAnswers, GuardLines, PublicSummary)))
                         { return Stop(); }
                         if (bFollowingPost) { FollowingSummary = PublicSummary; }
                         if (!Test.TestTrue(TEXT("Refresh and handoff preserve the public hand without private details"),
@@ -2005,22 +2038,38 @@ struct FReserveRoute
                             bListed && FollowingPhase.StartsWith(TEXT("battle / "), ESearchCase::CaseSensitive) &&
                             Prompt->Title && *Prompt->Title && Prompt->Detail && *Prompt->Detail && Warhammer::LiveCore::CanInspect(View)))
                         { return Stop(); }
+                        if (!PaidTitle.IsEmpty())
+                        {
+                            TArray<FString> Discarded;
+                            Suffix.ParseIntoArray(Discarded, TEXT(", "));
+                            const auto IsPaid = [&](const FString& Title) { return Same(Title, PaidTitle); };
+                            if (!Test.TestTrue(TEXT("The selected mission is recorded as discarded and no longer active"),
+                                Discarded.ContainsByPredicate(IsPaid) && !DrawnTitles.ContainsByPredicate(IsPaid))) { return Stop(); }
+                        }
                         if (Step == EStep::FollowingDrawA && !Test.TestTrue(TEXT("B's public waiting notice matches A's objective offer"),
                             bTargetA == Same(FollowingTitle, TEXT("A Tempting Target")))) { return Stop(); }
-                        if (Step == EStep::ReturnOwnerB && bPrivateB &&
-                            !Test.TestTrue(TEXT("A saw only a private decision notice for B's current choices"),
-                                Same(FollowingTitle, TEXT("Private choice")))) { return Stop(); }
-                        if (bPrivateB || bTargetA)
+                        if (Step == EStep::ReturnOwnerB && (bPrivateB || bPaymentB) &&
+                            !Test.TestTrue(TEXT("A saw only the appropriate waiting notice for B's current choices"),
+                                Same(FollowingTitle, bPaymentB ? Prompt->Title : TEXT("Private choice")))) { return Stop(); }
+                        if (bPrivateB || bPaymentB || bTargetA)
                         {
                             const bool bNew = bFollowingPost || Step == EStep::ReturnOwnerB || Step == EStep::FollowingDrawA;
                             auto& Issued = bB ? CardRequestsB : CardRequestsA;
                             if (!Test.TestTrue(TEXT("Only the actor receives the issued answers in order on fresh buttons"),
                                 (bNew || Step == EStep::ReturnChoiceB || Step == EStep::RefreshFollowingDrawA ||
-                                    Step == EStep::RefreshFollowingTargetA) &&
+                                    Step == EStep::RefreshFollowingTargetA ||
+                                    (bPaymentB && (Step == EStep::RefreshFollowingDrawB || Step == EStep::RefreshOwnerB))) &&
                                 LiveButton && LiveButton == View.OpeningKeepOffer && LiveButton != PreviousOffer &&
                                 Issued.Matches(View, bNew))) { return Stop(); }
                             FSelection496 Selection;
-                            if (bWhenB)
+                            FString BuyTitle;
+                            if (bPaymentB)
+                            {
+                                if (!Test.TestTrue(TEXT("B sees the issued targets, prices and explicit decline"),
+                                    PriceRows496(View, Prompt.GetValue(), bOrdersB, Selection.Index,
+                                        PaidTitle.IsEmpty() ? &BuyTitle : nullptr))) { return Stop(); }
+                            }
+                            else if (bWhenB)
                             {
                                 if (!Test.TestTrue(TEXT("B sees every issued When Drawn answer"),
                                     WhenDrawnRows496(View, Prompt.GetValue(), Selection.Index))) { return Stop(); }
@@ -2034,19 +2083,28 @@ struct FReserveRoute
                                 !View.bBusy && View.Error.IsEmpty() && LiveButton == View.OpeningButtonOffer() &&
                                 Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections &&
                                 (bNew || Same(PreviousChoice, Choice)))) { return Stop(); }
-                            if (bNew && (bTargetA || Issued.Requests.Num() == 1))
+                            const bool bFirstPrivate = bPrivateB && FollowingWhen == 0 && !bBeaconSelected && GuardAnswers.IsEmpty();
+                            if (bNew && (bTargetA || bPaymentB || bFirstPrivate))
                             {
-                                // Rebind the public actor on refresh and the first private
-                                // request across the curtain. Reuse later command reads.
+                                // Observe the first private choice and the purchase
+                                // across the curtain. Rebind other public offers on refresh.
                                 PreviousOffer = LiveButton;
                                 PreviousChoice = Choice;
                                 if (bTargetA)
                                 {
                                     return Refresh(bFollowingPost ? EStep::RefreshFollowingTargetA : EStep::RefreshFollowingDrawA);
                                 }
-                                return Handoff(EStep::MaskedChoiceA, TEXT("player-a"));
+                                if (bPaymentB && (Step == EStep::ReturnOwnerB || BuyTitle.IsEmpty()))
+                                { return Refresh(bFollowingPost ? EStep::RefreshFollowingDrawB : EStep::RefreshOwnerB); }
+                                bInspectedPayment |= bPaymentB;
+                                return Handoff(EStep::InspectChoiceA, TEXT("player-a"));
                             }
-                            if (bWhenB) { ++FollowingWhen; }
+                            if (bPaymentB)
+                            {
+                                if (BuyTitle.IsEmpty()) { ++Declined; }
+                                else { PaidTitle = MoveTemp(BuyTitle); bPaidOrders = bOrdersB; }
+                            }
+                            else if (bWhenB) { ++FollowingWhen; }
                             else if (bTargetA) { TargetObjective = Selection.Objective; }
                             else if (bBeaconB) { BeaconUnit = Selection.Unit; }
                             else { GuardAnswers.Add(MoveTemp(Selection)); }
@@ -2054,16 +2112,25 @@ struct FReserveRoute
                         }
                         const bool bWaitingTarget = Same(Prompt->Title, TEXT("A Tempting Target"));
                         const bool bMasked = Same(Prompt->Title, TEXT("Private choice"));
+                        const bool bWaitingPayment = Same(Prompt->Title, TEXT("New Orders")) ||
+                            Same(Prompt->Title, TEXT("Tactical replacement"));
                         if (!Test.TestTrue(TEXT("Masked and unsupported prompts have no request alias or controls"),
                             Step != EStep::ReturnChoiceB && !Same(Prompt->Title, TEXT("When Drawn")) &&
                             !Same(Prompt->Title, TEXT("Beacon")) && !Same(Prompt->Title, TEXT("Burden of Trust")) &&
                             (!bWaitingTarget || (bB && CardPrompt496(Prompt.GetValue(), true, true))) &&
                             (!bMasked || (!bB && CardPrompt496(Prompt.GetValue(), false, false))) &&
+                            (!bWaitingPayment || (!bB && Same(Prompt->Detail,
+                                TEXT("Player B chooses next. Read only. Open Session to review missions.")))) &&
+                            (!Same(View.Phase, TEXT("battle / movement")) || (Same(Prompt->Title, TEXT("Movement")) &&
+                                Same(Prompt->Detail, TEXT("Player B's Movement is read only.")))) &&
                             View.DecisionPresentation == Presentation::PrebattleComplete && NoChoice(View) && !LiveButton))
                         { return Stop(); }
-                        if (Step == EStep::MaskedChoiceA)
+                        if (Step == EStep::InspectChoiceA)
                         {
-                            if (!Test.TestTrue(TEXT("A sees only B's private decision notice"), bMasked)) { return Stop(); }
+                            const TCHAR* Notice = Same(CardRequestsB.Type, TEXT("use_stratagem")) ? TEXT("New Orders") :
+                                Same(CardRequestsB.Type, TEXT("replace_tactical_secondary_mission")) ?
+                                    TEXT("Tactical replacement") : TEXT("Private choice");
+                            if (!Test.TestTrue(TEXT("A sees only B's waiting notice"), Same(Prompt->Title, Notice))) { return Stop(); }
                             return Handoff(EStep::ReturnChoiceB, TEXT("player-b"));
                         }
                         if (bFollowingPost || Step == EStep::ReturnOwnerB || Step == EStep::FollowingDrawA)
@@ -2258,8 +2325,12 @@ struct FReserveRoute
                         int32 Skipped = 0;
                         for (const auto& Answer : GuardAnswers) { Skipped += int32(Answer.Unit.IsEmpty()); }
                         Test.AddInfo(FString::Printf(
-                            TEXT("SelectB496 when=%d targeted=%d beacon=%d guards=%d skipped=%d accepted=%d metadata=%d projections=%d"),
+                            TEXT("OrdersB496 when=%d targeted=%d beacon=%d guards=%d skipped=%d orders=%d replacement=%d ")
+                            TEXT("declined=%d spent=%d inspected=%d movement=%d accepted=%d metadata=%d projections=%d"),
                             FollowingWhen, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), Skipped,
+                            int32(bPaidOrders), int32(!PaidTitle.IsEmpty() && !bPaidOrders), Declined,
+                            PaidTitle.IsEmpty() ? 0 : PaidCommandPoints, int32(bInspectedPayment),
+                            int32(Same(FollowingPhase, TEXT("battle / movement"))),
                             ExpectedAccepted, Network.Metadata, Network.Projections));
                     }
                     if (bTacticalA)

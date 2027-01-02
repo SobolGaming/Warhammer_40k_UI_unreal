@@ -18,9 +18,9 @@ When Core asks B to [draw Tactical missions](docs/plans/unreal-migration-plan.md
 
 If B sees [When Drawn](docs/plans/unreal-migration-plan.md#p2-whenb--answer-following-when-drawn-choices-on-496), choose one of the displayed answers for the named mission. Core may offer Keep, Shuffle or Discard. Wait for the updated hand. Answer again only if Core presents another choice.
 
-If B draws [a mission with an objective or unit choice](docs/plans/unreal-migration-plan.md#p2-selectb--share-objective-and-unit-choices-on-496), follow the actor shown in **Action**. For A Tempting Target, hand off to A to select an offered objective for B. For Beacon or Burden of Trust, B selects a listed unit or chooses **Skip** when available. Wait for Core to confirm each answer. Check **Session** for the assignments visible to the current player. B’s payment decisions remain read-only.
+If B draws [a mission with an objective or unit choice](docs/plans/unreal-migration-plan.md#p2-selectb--share-objective-and-unit-choices-on-496), follow the actor shown in **Action**. For A Tempting Target, hand off to A to select an offered objective for B. For Beacon or Burden of Trust, B selects a listed unit or chooses **Skip** when available. Wait for Core to confirm each answer. Check **Session** for the assignments visible to the current player. The guard decision count includes skips. Review the listed assignments to see which objectives have guards.
 
-On 49.6.0 A can choose a Tactical mission to replace or decline when offered. New Orders shows the base CP cost. Check the returned balance and card history for the outcome. Core can advance directly to Movement. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.
+On 49.6.0 either player can [replace a Tactical mission or decline](docs/plans/unreal-migration-plan.md#p2-ordersb--share-tactical-payments-and-declines-on-496) when offered. New Orders shows the base CP cost. A separate replacement offer has its own price. Each button submits immediately. Check the updated balance, discarded cards and payment history in **Session** before answering another request. B’s first Movement selection is read-only. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
@@ -230,7 +230,7 @@ Player A can [declare reserves](docs/development/p2-reserves-496.md) or finish e
 
 If A chose Tactical, hand back to A and choose [Draw 2 Tactical missions](docs/development/p2-draw-496.md). Both players see the public cards. For [When Drawn](docs/development/p2-issued-496.md), A sees the named mission and the answers Core offered. Choose a displayed Keep, Shuffle or Discard. Wait for the hand to refresh before answering again. A mission can come back with a new prompt. Check the active cards and any discarded missions after each choice. Core may also replace a card automatically.
 
-If Core offers New Orders, A can [decline for free](docs/development/p2-orders-496.md). A can then [decline replacement](docs/development/p2-replace-496.md) to keep the active cards. Follow the next issued action. See the Movement instructions above.
+Either actor can [decline New Orders](docs/development/p2-orders-496.md) or [decline replacement](docs/development/p2-replace-496.md) to keep the active cards when offered. Follow the next issued action. See the Movement instructions above.
 
 Follow the [objective and unit prompts](docs/development/p2-selection-496.md) in the order they appear. For **A Tempting Target**, hand off to B to choose one of the displayed objectives. Hand back to A to confirm the marker. B can see the choice on this client after submitting it. A fresh B client cannot recover that choice from the card.
 
