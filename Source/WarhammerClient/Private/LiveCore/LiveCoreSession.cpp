@@ -355,9 +355,11 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     }
     // These refer to the authenticated shooter's selection, not the command ID.
     FString ShotSource, ShotResult;
+    static constexpr TCHAR MissionOpportunity[] = TEXT("start_mission_action");
     bool CanChooseShooting() const
     {
         return AfterDeployment == EAfterDeployment496::Shooting && !MovementActor.IsEmpty() &&
+            !DrawDecision.Equals(MissionOpportunity, ESearchCase::CaseSensitive) &&
             Viewer.Equals(MovementActor, ESearchCase::CaseSensitive);
     }
     bool CanChooseMovement() const
@@ -14103,7 +14105,7 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
 namespace Cleanse
 {
 constexpr TCHAR Actor[] = TEXT("player-a");
-constexpr TCHAR Type[] = TEXT("start_mission_action");
+constexpr auto& Type = FLiveCoreSetup496::MissionOpportunity;
 constexpr TCHAR Unit[] = TEXT("army-alpha:scout-redeploy-unit");
 constexpr TCHAR Target[] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
 constexpr TCHAR Action[] = TEXT("cleanse-objective");
@@ -20020,6 +20022,67 @@ static bool Drawn496(const FObject& View, const FObject& Request, const FObject&
     return true;
 }
 
+// A finite action opportunity can be the first Shooting request. Its
+// legal inventories are sets. The interaction alone specifies display order.
+// Keep the labels issued by Core and never build actions from a unit or card.
+static bool MissionOpportunity496(const FObject& Payload, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& Game, const FString& Actor, const TArray<FLiveCoreOption>& Rows)
+{
+    constexpr TCHAR ScopeKey[] = TEXT("objective_control_modifier_scope_id");
+    FString Scope;
+    if (!Null(Payload, ScopeKey) && !CommandModes::TextField(Payload, ScopeKey, Scope)) { return false; }
+    const auto Matches = [&](const FObject& Copy)
+    {
+        bool bOpportunity = false;
+        return IsString(Copy, TEXT("game_id"), *Game) && IsString(Copy, TEXT("player_id"), *Actor) &&
+            MatchesInteger(Copy, TEXT("battle_round"), 1) && IsString(Copy, TEXT("phase"), TEXT("shooting")) &&
+            Boolean(Copy, TEXT("mission_action_opportunity"), bOpportunity) && bOpportunity &&
+            (Scope.IsEmpty() ? Null(Copy, ScopeKey) : IsString(Copy, ScopeKey, *Scope));
+    };
+    TSet<FString, FExactIdKey> All, Actions, Kinds;
+    const auto Inventory = [](const FObject& Copy, const TCHAR* FieldName, const TSet<FString, FExactIdKey>& Expected)
+    {
+        TArray<FString> Ids;
+        return StringIds<FExactIdKey>(Copy, FieldName, Ids) && Ids.Num() == Expected.Num() &&
+            !Ids.ContainsByPredicate([&](const auto& Id) { return !Expected.Contains(Id); });
+    };
+    for (const auto& Row : Rows)
+    {
+        All.Add(Row.Id);
+        if (!Exact(Row.Id, Cleanse::Skip)) { Actions.Add(Row.Id); }
+    }
+    if (Actions.IsEmpty() || All.Num() != Rows.Num() || !All.Contains(Cleanse::Skip) ||
+        !Matches(Payload) || !Inventory(Payload, TEXT("legal_option_ids"), All) ||
+        !Inventory(Payload, TEXT("legal_action_option_ids"), Actions)) { return false; }
+    for (int32 Index = 0; Index < Rows.Num(); ++Index)
+    {
+        const auto Data = Object(Options[Index]->AsObject(), TEXT("payload"));
+        if (!Matches(Data) || !Inventory(Data, TEXT("legal_action_option_ids"), Actions)) { return false; }
+        if (Exact(Rows[Index].Id, Cleanse::Skip))
+        {
+            if (Data->Values.Num() != 7) { return false; }
+            continue;
+        }
+        FString Kind, Unit, Value;
+        TArray<FString> Eligible, Conditions;
+        int64 Points = 0;
+        if (!CommandModes::TextField(Data, TEXT("mission_action_id"), Kind) ||
+            !CommandModes::TextField(Data, TEXT("unit_instance_id"), Unit) ||
+            !StringIds<FExactIdKey>(Data, TEXT("eligible_unit_instance_ids"), Eligible) ||
+            !Eligible.ContainsByPredicate([&](const auto& Id) { return Exact(Id, Unit); }) ||
+            !StringIds<FExactIdKey>(Data, TEXT("interruption_conditions"), Conditions) ||
+            (!Null(Data, TEXT("condition_target_id")) && !CommandModes::TextField(Data, TEXT("condition_target_id"), Value)) ||
+            !Revision(Data, TEXT("victory_points"), Points) || Points < 0) { return false; }
+        for (const auto* Key : {TEXT("mission_id"), TEXT("mission_kind"), TEXT("target_id"), TEXT("target_kind"),
+            TEXT("target_policy"), TEXT("start_timing"), TEXT("completion_timing"), TEXT("scoring_source_id")})
+        {
+            if (!CommandModes::TextField(Data, Key, Value)) { return false; }
+        }
+        Kinds.Add(Kind);
+    }
+    return Inventory(Payload, TEXT("legal_mission_action_ids"), Kinds);
+}
+
 // Finite requests use the same descriptor and model binding as the other
 // player views. The server decides which units can act and in what order.
 static bool ReadTurnChoices(const FObject& View, const FObject& Request, const FObject& Board,
@@ -20030,11 +20093,12 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     const bool bUnit = Exact(Setup.DrawDecision, Movement);
     const bool bAction = Exact(Setup.DrawDecision, MovementAction);
     const bool bType = Exact(Setup.DrawDecision, ShootType);
+    const bool bMission = Exact(Setup.DrawDecision, FLiveCoreSetup496::MissionOpportunity);
     const bool bShooting = !bUnit && !bAction;
     TArray<FString> Types;
     const auto Payload = Object(Request, TEXT("payload"));
     if (Options.IsEmpty() || !State.Options.IsEmpty() ||
-        !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("active_player_id"), *Actor) ||
+        !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, bMission ? TEXT("player_id") : TEXT("active_player_id"), *Actor) ||
         !MatchesInteger(Payload, TEXT("battle_round"), 1) ||
         !IsString(Payload, TEXT("phase"), bUnit || bAction ? TEXT("movement") : TEXT("shooting"))) { return false; }
     State.RequestId = Delivery->RequestId;
@@ -20042,7 +20106,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
     const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
     if (!Array(Board, TEXT("legal_candidate_refs"), Refs)) { return false; }
-    if (!bAction && !bType && (!FiniteEntityInteraction(Object(Request, TEXT("interaction")), TEXT("unit")) ||
+    if (!bAction && !bType && !bMission && (!FiniteEntityInteraction(Object(Request, TEXT("interaction")), TEXT("unit")) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || Refs->Num() != Options.Num())) { return false; }
 
     bool bReserve = false;
@@ -20081,8 +20145,8 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
         const auto Row = Options[Index]->Type == EJson::Object ? Options[Index]->AsObject() : nullptr;
         const auto Data = Object(Row, TEXT("payload"));
         FLiveCoreOption Issued;
-        if (!Data || Row->Values.Num() != 3 || !String(Row, TEXT("option_id"), Issued.Id) || !SafeId(Issued.Id) ||
-            !String(Row, TEXT("label"), Issued.Label) || Issued.Label.TrimStartAndEnd().IsEmpty()) { return false; }
+        if (!Data || Row->Values.Num() != 3 || !CommandModes::TextField(Row, TEXT("option_id"), Issued.Id) ||
+            (!bMission && !SafeId(Issued.Id)) || !CommandModes::TextField(Row, TEXT("label"), Issued.Label)) { return false; }
         if (bType)
         {
             FString Source, Result;
@@ -20091,7 +20155,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
                 !ShootingSource(Data, Game, State.RequestId, *Setup.MovementUnit, *Actor, Source, Result) ||
                 !Exact(Source, Setup.ShotSource) || !Exact(Result, Setup.ShotResult)) { return false; }
         }
-        else if (!bAction)
+        else if (!bAction && !bMission)
         {
             const auto& Value = (*Refs)[Index];
             const auto Ref = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
@@ -20123,7 +20187,13 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
         }
         State.Options.Add(MoveTemp(Issued));
     }
-    if (bType)
+    if (bMission)
+    {
+        if (!Refs->IsEmpty() || !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
+            !CommandInteraction(Request, State, true) ||
+            !MissionOpportunity496(Payload, Options, Game, Actor, State.Options)) { return false; }
+    }
+    else if (bType)
     {
         if (!SelectedUnitList(Object(Request, TEXT("interaction")), State, Setup.MovementUnit)) { return false; }
     }
@@ -20160,15 +20230,16 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     if (!Turn) { return false; }
     if (!Setup.CanChooseMovement() && !Setup.CanChooseShooting())
     {
-        if (Setup.AfterDeployment == EAfterDeployment496::FollowingShooting)
+        if (bShooting)
         {
-            Setup.ShootingSummary = TEXT("Player B's Shooting is read only.");
+            Setup.ShootingSummary = Exact(Actor, TEXT("player-a")) ?
+                TEXT("Player A's Shooting is read only.") : TEXT("Player B's Shooting is read only.");
             if (Exact(State.ViewerPlayerId, Actor))
             {
                 for (const auto& Row : State.Options)
                 {
                     Setup.ShootingSummary += TEXT("\n") + Row.Label;
-                    if (Row.OfferedUnit && !Row.Label.Contains(Row.Id, ESearchCase::CaseSensitive))
+                    if ((Row.OfferedUnit || bMission) && !Row.Label.Contains(Row.Id, ESearchCase::CaseSensitive))
                     { Setup.ShootingSummary += TEXT("   /   ") + Row.Id; }
                 }
             }
@@ -20260,7 +20331,8 @@ static bool BattleOpening496(const FObject& View, const FObject& Models, const F
     const bool bMovement = bPath || bReaction || IsString(Request, TEXT("decision_type"), Movement) ||
         IsString(Request, TEXT("decision_type"), MovementAction);
     const bool bShooting = IsString(Request, TEXT("decision_type"), FirstShooting) ||
-        IsString(Request, TEXT("decision_type"), ShootType);
+        IsString(Request, TEXT("decision_type"), ShootType) ||
+        IsString(Request, TEXT("decision_type"), FLiveCoreSetup496::MissionOpportunity);
     const bool bFollowing = !bMovement && !bShooting && IsString(View, TEXT("active_player_id"), TEXT("player-b"));
     const TCHAR* Owner = bFollowing ? TEXT("player-b") : TEXT("player-a");
     const TCHAR* Phase = bMovement ? TEXT("movement") : bShooting ? TEXT("shooting") : TEXT("command");
@@ -22598,7 +22670,8 @@ static bool BattleStatus(const FObject& Status, const FString& Viewer, FLiveCore
         View.DrawDecision = Kind;
         return true;
     }
-    const bool bShooting = Exact(Kind, Opening495::FirstShooting) || Exact(Kind, Opening495::ShootType);
+    const bool bShooting = Exact(Kind, Opening495::FirstShooting) || Exact(Kind, Opening495::ShootType) ||
+        Exact(Kind, FLiveCoreSetup496::MissionOpportunity);
     if (Exact(Kind, Opening495::Movement) || Exact(Kind, Opening495::MovementAction) ||
         Exact(Kind, Opening495::MovementPath) || Exact(Kind, Opening495::Overwatch) || bShooting)
     {
@@ -27948,14 +28021,14 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     {
         if (Setup496)
         {
+            if (!Setup496->ShootingSummary.IsEmpty())
+            {
+                return FLiveCoreActionPrompt{TEXT("Shooting"), *Setup496->ShootingSummary};
+            }
             if (Setup496->AfterDeployment == EAfterDeployment496::Shooting)
             {
                 return FLiveCoreActionPrompt{TEXT("Shooting"), Exact(Setup496->MovementActor, TEXT("player-a")) ?
                     TEXT("Hand off to Player A for Shooting.") : TEXT("Hand off to Player B for Shooting.")};
-            }
-            if (Setup496->AfterDeployment == EAfterDeployment496::FollowingShooting)
-            {
-                return FLiveCoreActionPrompt{TEXT("Shooting"), *Setup496->ShootingSummary};
             }
             if (Setup496->AfterDeployment == EAfterDeployment496::FollowingCommand)
             {
@@ -31556,7 +31629,14 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         // between reads. Use the last verified public inventory. Never
         // relax the endpoints required by an outstanding local receipt.
         const FLiveCoreSetup496* ObservedMovement = nullptr;
-        if (bVerified && Fresh->AfterDeployment >= EAfterDeployment496::Movement)
+        // The board at this viewer's exact receipt revision is already
+        // bound, even when Remain Stationary led straight to Shooting.
+        // A waiting viewer's older action must not authorize displacement.
+        const auto ReceiptView = SetupViews.FindRef(ExpectedViewerPlayerId);
+        const bool bExactReceipt = ReceiptView && ReceiptView->Digest.IsEmpty() &&
+            ReceiptView->AfterDeployment >= EAfterDeployment496::Movement && Fresh &&
+            Fresh->Revision == ReceiptView->Revision;
+        if (bVerified && !bExactReceipt && Fresh->AfterDeployment >= EAfterDeployment496::Movement)
         {
             const auto& TurnOwner = Fresh->IsReaction() ? Fresh->ReactionTurnOwner : Fresh->MovementActor;
             for (const auto& Known : SetupViews)

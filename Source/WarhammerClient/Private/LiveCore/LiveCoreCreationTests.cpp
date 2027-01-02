@@ -34,6 +34,11 @@ namespace LiveCoreOverwatchTest
 FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
 }
 
+namespace LiveCoreCleanseTest
+{
+static TSharedPtr<FJsonObject> OpportunityFields(const FString& RequestId);
+}
+
 struct FOpenRequestAttempt
 {
     FString Verb;
@@ -754,7 +759,7 @@ enum class EAfterPlacement496
 {
     RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders, TacticalMovement,
     FixedAction, FixedRemaining, FixedLast, FixedShooting, FixedPath, FixedRetry, FixedReaction, ShootingType,
-    DrawB, DrawnB, DeclinedOrdersB, TacticalMovementB, ActionB, PathB, RetryB, ReactionB, ShootingB
+    DrawB, DrawnB, DeclinedOrdersB, TacticalMovementB, ActionB, PathB, RetryB, ReactionB, ShootingB, MissionB
 };
 
 static bool TurnB496(EAfterPlacement496 Next)
@@ -793,7 +798,8 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
     const bool bType = Next == EAfterPlacement496::ShootingType;
     const bool bMovementB = Next >= EAfterPlacement496::TacticalMovementB;
     const bool bDraw = (TurnB496(Next) && !bMovementB) || (bBattle && !bFixedA && Next < EAfterPlacement496::TacticalMovement);
-    const bool bShootUnit = Next == EAfterPlacement496::FixedShooting || Next == EAfterPlacement496::ShootingB;
+    const bool bShootUnit = Next == EAfterPlacement496::FixedShooting || Next == EAfterPlacement496::ShootingB ||
+        Next == EAfterPlacement496::MissionB;
     const bool bPassB = Step == ESetupView::RedeployB || Step == ESetupView::PrebattleB ||
         Next == EAfterPlacement496::RedeployB || Next == EAfterPlacement496::PrebattleB;
     const bool bPrebattle = Step == ESetupView::Prebattle || Step == ESetupView::PrebattleB ||
@@ -1297,6 +1303,7 @@ constexpr const TCHAR* TemptingObjectives[] = {
 };
 static_assert(UE_ARRAY_COUNT(TemptingObjectives) == 4);
 static bool HasTemptingChoices(const FLiveCoreState& State);
+static FString WithMovedScouts(const FString& Original, double Facing, const FString& Drift = {}, bool bMoverB = false);
 static bool DrawMasked(EDrawStop Stop, bool bViewerB, EDrawOwner Owner);
 static const TCHAR* FollowType(EDrawStop Stop, bool bViewerB, EDrawOwner Owner = EDrawOwner::B);
 static FString DrawJson(const TSharedPtr<FJsonObject>& Object);
@@ -1698,7 +1705,8 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
         const bool bDrawnB = View.Next == EAfterPlacement496::DrawnB;
         const auto Owner = bDrawnB ? EDrawOwner::B : EDrawOwner::A;
         using Step = EAfterPlacement496;
-        Status->SetStringField(TEXT("decision_type"), View.Next == Step::FixedShooting || View.Next == Step::ShootingB ?
+        Status->SetStringField(TEXT("decision_type"), View.Next == Step::MissionB ? TEXT("start_mission_action") :
+            View.Next == Step::FixedShooting || View.Next == Step::ShootingB ?
             TEXT("select_shooting_unit") :
             View.Next == EAfterPlacement496::ShootingType ? TEXT("select_shooting_type") :
             View.Next == EAfterPlacement496::DrawB ? TEXT("draw_tactical_secondary_missions") :
@@ -2667,7 +2675,7 @@ static bool BoundDecline496(const FControl& Control, const FSetupSnapshot& Actor
         Answer->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive);
 }
 
-static bool ShootingStopB496(const FLiveCoreState& State, bool bViewerB)
+static bool ShootingStopB496(const FLiveCoreState& State, bool bViewerB, bool bMission = false)
 {
     const auto Prompt = State.SetupPrompt(true, false);
     if (!Prompt || FString(Prompt->Title) != TEXT("Shooting") || State.Phase != TEXT("battle / shooting") ||
@@ -2675,8 +2683,13 @@ static bool ShootingStopB496(const FLiveCoreState& State, bool bViewerB)
         State.OpeningButtonOffer() || State.BattleTurn) { return false; }
     const FString Detail(Prompt->Detail);
     const TCHAR* Intro = TEXT("Player B's Shooting is read only.");
-    return bViewerB ? Detail.StartsWith(Intro) && Detail.Contains(TEXT("CORE Intercessor-like Infantry")) &&
-        Detail.Contains(BetaScouts) && Detail.Contains(TEXT("Complete Shooting Phase")) : Detail == Intro;
+    if (!bViewerB) { return Detail == Intro; }
+    if (!Detail.StartsWith(Intro) || !Detail.Contains(TEXT("CORE Intercessor-like Infantry")) || !Detail.Contains(BetaScouts))
+    { return false; }
+    if (!bMission) { return Detail.Contains(TEXT("Complete Shooting Phase")); }
+    return Detail.Contains(TEXT("Continue to shooting")) && Detail.Contains(TEXT("continue_to_shooting")) &&
+        Detail.Contains(TEXT("Cleanse")) && Detail.Contains(TEXT("Expansion Objective 1")) &&
+        Detail.Contains(FString(TEXT("start:cleanse-objective:")) + BetaScouts + TEXT(":") + GuardMarker(4));
 }
 
 // Continue the interrupted handoff. A missed an action on another device.
@@ -3040,6 +3053,58 @@ static bool CheckFollowingTarget496(FAutomationTestBase& Test, const FControl& C
         ResultVisible(Fresh->GetState(), Guarded));
 }
 
+// A saw the action before B remained stationary. A later read from
+// that other viewer cannot override B's accepted no-movement result.
+static bool CheckMissionStop496(FAutomationTestBase& Test, const FControl& Control, TArray<FOpenRequestAttempt>& Reads,
+    const FSetupSnapshot& Action, const FString& Choices, FHandView496 Board, FSubmit496 Submit)
+{
+    auto Session = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Session.Get(), Reads);
+    const auto& State = Session->GetState();
+    auto Watch = Action;
+    Watch.bB = false;
+    Watch.Revision += 8;
+    Session->OpenExistingSession(Endpoint, Control.Id, Watch.Viewer());
+    if (!Test.TestTrue(TEXT("Opportunity / A sees B's action before handing off"),
+        Access::Respond(Session.Get(), 200, Delivery(Control, Watch)) && Access::Respond(Session.Get(), 200, Board(Watch)) &&
+        State.Error.IsEmpty() && NoActions(State) && Session->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+    Session->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Opportunity / B receives the issued Remain Stationary control"),
+        Access::Respond(Session.Get(), 200, Delivery(Control, Action)) && Access::Respond(Session.Get(), 200, Choices) &&
+        State.FixedMovementOffer && State.HasAvailableOption(HoldScouts))) { return false; }
+    const auto Button = State.OpeningButtonOffer();
+    const auto History = State.OpeningTacticalSummary();
+    auto After = Action;
+    After.Next = EAfterPlacement496::MissionB;
+    After.Revision += 11;
+    const auto Valid = Board(After);
+    Wire::FReadError Error;
+    TSharedPtr<FJsonObject> Bad;
+    if (!Wire::ParseObject(Valid, Bad, Error)) { return false; }
+    const auto Payload = Bad->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
+        GetObjectField(TEXT("payload"));
+    auto Legal = Payload->GetArrayField(TEXT("legal_option_ids"));
+    Legal.Last() = MakeShared<FJsonValueString>(TEXT("unissued"));
+    Payload->SetArrayField(TEXT("legal_option_ids"), Legal);
+    const auto Moved = WithMovedScouts(Valid, 180, {}, true);
+    if (Moved.IsEmpty() || Moved == Valid || !Submit(Session.Get(), Action, After, HoldScouts, Valid, nullptr,
+        {FString(), Moved, DrawJson(Bad)}) ||
+        !Test.TestTrue(TEXT("Opportunity / only the stationary board and matching legal IDs restore B's public rows"),
+            ShootingStopB496(State, true, true) && State.OpeningTacticalSummary().Equals(History, ESearchCase::CaseSensitive) &&
+            State.AcceptedActionCount == 1)) { return false; }
+    Session->SubmitOption(TEXT("continue_to_shooting"));
+    Session->SubmitOption(FString(TEXT("start:cleanse-objective:")) + BetaScouts + TEXT(":") + GuardMarker(4), Button);
+    if (!Test.TestTrue(TEXT("Opportunity / neither raw IDs nor stale buttons can start Shooting"),
+        ShootingStopB496(State, true, true) && Session->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+    After.bB = false;
+    After.Revision += 8;
+    Session->ContinuePlayerHandoff();
+    return Test.TestTrue(TEXT("Opportunity / A sees the public stop without B's labels or receipt"),
+        Access::Respond(Session.Get(), 200, Delivery(Control, After)) && Access::Respond(Session.Get(), 200, Board(After)) &&
+        State.Error.IsEmpty() && ShootingStopB496(State, false, true) && !State.bLastCommandHasOutcome &&
+        !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
+}
+
 // Continue the same two-viewer game. Reuse each viewer's immutable mission
 // and ledger records independently of the newly issued Movement decisions.
 static bool CheckFollowingMovement496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
@@ -3065,6 +3130,26 @@ static bool CheckFollowingMovement496(FAutomationTestBase& Test, const FControl&
         }
         else if (!Wire::ParseObject(Setup(Control, View), Root, Error)) { return FString(); }
         const auto Projection = Root->GetObjectField(TEXT("projection"));
+        if (View.Next == Step::MissionB)
+        {
+            // Reuse the existing opportunity descriptor and both finite rows.
+            // Only the issued decision changes. Retain this viewer's full board and hands.
+            const auto Fields = LiveCoreCleanseTest::OpportunityFields(View.Alias());
+            TSharedPtr<FJsonObject> Request;
+            if (!Fields || !Wire::ParseObject(DrawJson(Fields->GetObjectField(TEXT("pending_decision")))
+                .Replace(TEXT("game-Test"), *Control.Game).Replace(TEXT("player-a"), TEXT("player-b"))
+                .Replace(MoveScouts, BetaScouts), Request, Error)) { return FString(); }
+            // Core's legal_option_ids can be sorted independently of the displayed rows.
+            auto Options = Request->GetArrayField(TEXT("options"));
+            Options.Swap(0, 1);
+            Request->SetArrayField(TEXT("options"), Options);
+            Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->SetArrayField(
+                TEXT("candidate_option_ids"), {Options[0]->AsObject()->TryGetField(TEXT("option_id")),
+                    Options[1]->AsObject()->TryGetField(TEXT("option_id"))});
+            Projection->SetObjectField(TEXT("pending_decision"), Request);
+            Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->
+                SetArrayField(TEXT("legal_candidate_refs"), {});
+        }
         const auto Prior = (View.bB ? B : A)->GetObjectField(TEXT("projection"));
         for (const auto* Key : {TEXT("public_secondary_mission_card_states"), TEXT("public_stratagem_use_records"),
             TEXT("public_command_point_ledgers"), TEXT("public_victory_point_ledgers")})
@@ -3134,6 +3219,7 @@ static bool CheckFollowingMovement496(FAutomationTestBase& Test, const FControl&
         if (!CheckMovementPath496(Test, Control, Action, Choices, Motion, Board)) { return false; }
     }
 
+    if (!CheckMissionStop496(Test, Control, Attempts, Action, Choices, Board, Submit)) { return false; }
     auto Reaction = Action;
     Reaction.Next = Step::ReactionB;
     Reaction.Revision += 7;
@@ -3404,14 +3490,16 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         Attempts.Reset();
         for (const auto& Invalid : Rejected)
         {
+            // An empty fixture denotes a lost projection after the confirmed receipt.
             if (!Test.TestTrue(Case + TEXT(" inconsistent follow-up is recoverable without another command"),
-                Invalid != Body && Access::Respond(Sender, 200, Invalid) && !Current.Error.IsEmpty() &&
+                Invalid != Body && Access::Respond(Sender, Invalid.IsEmpty() ? 503 : 200, Invalid) && !Current.Error.IsEmpty() &&
                 NoActions(Current) && Current.bLastCommandAccepted && Sender.CanRefresh())) { return false; }
             Sender.SubmitOption(Id, Button);
             Sender.Refresh();
             if (!Access::Respond(Sender, 200, Delivery(Control, After))) { return false; }
         }
         const bool bReadOnly = TurnB496(After.Next) && (After.Next == EAfterPlacement496::ShootingB ||
+            After.Next == EAfterPlacement496::MissionB ||
             (After.Next == EAfterPlacement496::DrawnB && After.Follow == EDrawStop::Target ? After.bB : !After.Acting()));
         return Test.TestTrue(Case + TEXT(" displays the authenticated projection once"),
             Access::Respond(Sender, 200, Body) && Current.Error.IsEmpty() && !Current.bBusy && !Current.bUnknown &&
@@ -14950,13 +15038,14 @@ static FString WiderBoard495(const FString& Original)
 }
 
 static FString WithMovementPath(const FControl& Control, const FString& Base, const TCHAR* Actor, const TCHAR* Unit,
-    const TCHAR* Id, const TCHAR* Action, bool bRetry, const FString& PathTemplate = LiveCoreDeploymentTest::NormalProjection(5))
+    const TCHAR* Id, const TCHAR* Action, bool bRetry, const FString& PathTemplate = LiveCoreDeploymentTest::NormalProjection(5),
+    const TCHAR* ResultId = ActionResult)
 {
     TSharedPtr<FJsonObject> Root, Source;
     Wire::FReadError Error;
     const auto Shape = PathTemplate
         .Replace(TEXT("player-a"), Actor).Replace(TEXT("move-1"), Id).Replace(TEXT("unit-1"), Unit)
-        .Replace(TEXT("game-1"), *Control.Game).Replace(TEXT("source-1"), Action).Replace(TEXT("result-1"), ActionResult);
+        .Replace(TEXT("game-1"), *Control.Game).Replace(TEXT("source-1"), Action).Replace(TEXT("result-1"), ResultId);
     if (!Wire::ParseObject(Base, Root, Error) || !Wire::ParseObject(Shape, Source, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Template = Source->GetObjectField(TEXT("projection"));
@@ -15018,7 +15107,7 @@ static FString PathStatus(const FControl& Control, int32 Revision, bool bViewerB
         bViewerB ? RedeployRequest : APlace, bViewerB ? RedeployBRequest : LastPlace);
 }
 
-static FString WithMovedScouts(const FString& Original, double Facing, const FString& Drift = {}, bool bMoverB = false)
+static FString WithMovedScouts(const FString& Original, double Facing, const FString& Drift, bool bMoverB)
 {
     TSharedPtr<FJsonObject> Root;
     Wire::FReadError Error;
@@ -15160,8 +15249,10 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         const auto Issued = bAdvance ? Shape.Replace(TEXT("result-1:advance-roll"), *RollRequest(View.bB))
             .Replace(TEXT("die-1"), *RollId(View.bB)) : Shape;
         const bool bRetry = View.Next == EAfterPlacement496::FixedRetry || View.Next == EAfterPlacement496::RetryB;
+        // A historical card can share a result alias with the template.
+        // Set the path source before overlaying it on the viewer's projection.
         return WithMovementPath(Control, Board(View), Action.Viewer(), Unit, View.Alias(),
-            Source.Alias(), bRetry, Issued).Replace(ActionResult, Source.ResultAlias());
+            Source.Alias(), bRetry, Issued, Source.ResultAlias());
     };
     const auto PathBody = PathView496(Path);
     const auto Button = State.OpeningButtonOffer();
@@ -15188,8 +15279,8 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
             return Check(TEXT("retry the same path header without exposing a command"),
                 Access::Respond(Client.Get(), 200, Delivery(Control, Path)) && NoActions(State));
         };
-        const auto OtherMode = WithMovementPath(Control, Setup(Control, Path), Action.Viewer(), MoveScouts,
-            Path.Alias(), Action.Alias(), false).Replace(ActionResult, Action.ResultAlias());
+        const auto OtherMode = WithMovementPath(Control, Board(Path), Action.Viewer(), Unit,
+            Path.Alias(), Action.Alias(), false, LiveCoreDeploymentTest::NormalProjection(5), Action.ResultAlias());
         if (!RejectAndRefresh(TEXT("a Normal Move cannot answer the selected Advance"), OtherMode) ||
             !RejectAndRefresh(TEXT("reject an unprojected roll request"), PathBody.Replace(*RollRequest(false), TEXT("raw-request"))) ||
             !RejectAndRefresh(TEXT("reject unprojected die references"), PathBody.Replace(*RollId(false), TEXT("raw-roll"))))
@@ -33500,7 +33591,6 @@ constexpr TCHAR Start[] = TEXT("start:cleanse-objective:army-alpha:scout-redeplo
 
 static bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
 {
-    namespace Wire = Warhammer::Migration::E01;
     if (!LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Root, TEXT("game-Test"), false, false)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Board = View->GetObjectField(TEXT("battlefield_view"));
@@ -33526,6 +33616,15 @@ static bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
         Point->SetNumberField(TEXT("x_inches"), I < 3 ? 37.6 : 35.8);
         Point->SetNumberField(TEXT("y_inches"), 40.0 + 1.8 * (I % 3));
     }
+    const auto Fields = OpportunityFields(UI->GetStringField(TEXT("request_id")));
+    if (!Fields) { return false; }
+    for (const auto& Entry : Fields->Values) { View->SetField(Entry.Key, Entry.Value); }
+    return true;
+}
+
+static TSharedPtr<FJsonObject> OpportunityFields(const FString& RequestId)
+{
+    namespace Wire = Warhammer::Migration::E01;
     const FString Base = TEXT(R"("game_id":"game-Test","player_id":"player-a","battle_round":1,"phase":"shooting",
         "objective_control_modifier_scope_id":null,"mission_action_opportunity":true,"legal_action_option_ids":["$start"])");
     const FString Data = TEXT(R"cleanse({
@@ -33560,10 +33659,9 @@ static bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
     TSharedPtr<FJsonObject> Fields;
     Wire::FReadError Error;
     if (!Wire::ParseObject(Data.Replace(TEXT("$base"), *Base).Replace(TEXT("$start"), Start).Replace(TEXT("$unit"), Unit)
-        .Replace(TEXT("$target"), Target).Replace(TEXT("$request"), *UI->GetStringField(TEXT("request_id"))), Fields, Error))
-    { return false; }
-    for (const auto& Entry : Fields->Values) { View->SetField(Entry.Key, Entry.Value); }
-    return true;
+        .Replace(TEXT("$target"), Target).Replace(TEXT("$request"), *RequestId), Fields, Error))
+    { return {}; }
+    return Fields;
 }
 
 static bool Read(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State,
