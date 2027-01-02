@@ -1357,7 +1357,7 @@ struct FLiveCoreState
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on a verified opening hand.
     FString OpeningTacticalSummary() const;
-    FString TemptingObjective496() const;
+    FString TemptingObjective496(bool bFollowing = false) const;
     FString BeaconUnit496() const;
     TSharedPtr<const FLiveCoreBlessings> Blessings;
     TOptional<FLiveCoreTacticalDraw> TacticalDraw;
