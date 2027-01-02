@@ -69,7 +69,7 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     }
     if ($leaf -ceq 'Test-ClientPackage.ps1') {
         # Load only the watchdog helpers and evaluate the argument list with inert paths.
-        foreach ($name in 'Get-PackageTimeoutSeconds', 'Assert-PackageDeadline') {
+        foreach ($name in 'Get-PackageTimeoutSeconds', 'Get-PackageStopGraceSeconds', 'Assert-PackageDeadline') {
             $definitions = @($parameterAst.FindAll({ param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name
             }, $false))
@@ -91,6 +91,10 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
                 Assert-True ($arguments -ccontains '-NullRHI' -and $arguments -ccontains '-RenderOffScreen' -and
                     $arguments -ccontains ('-ExecCmds=Automation RunTests ' + $selector)) 'Package automation arguments changed'
                 $limit = if ($Mode -eq 'Resources') { 120 } elseif ($CoreVersion -ceq '49.6.0') { 720 } else { 240 }
+                if ($Mode -eq 'Core') {
+                    $expectedGrace = if ($CoreVersion -ceq '49.6.0') { 15 } else { 5 }
+                    Assert-True ((Get-PackageStopGraceSeconds $CoreVersion) -eq $expectedGrace) "Wrong owned host grace for $CoreVersion"
+                }
                 $record = [ordered]@{
                     timeoutSeconds = Get-PackageTimeoutSeconds $Mode $CoreVersion
                     over240Seconds = $false; nativeWaitSeconds = $null

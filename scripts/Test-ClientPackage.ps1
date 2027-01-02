@@ -80,6 +80,12 @@ function Get-PackageTimeoutSeconds([string]$TestMode, [string]$Version) {
     if ($Version -ceq '49.6.0') { return 720 }
     return 240
 }
+function Get-PackageStopGraceSeconds([string]$Version) {
+    # After three 49.6 games the host took 6.03 s to release its sessions.
+    # Match the Editor's long-game allowance. An early exit returns at once.
+    if ($Version -ceq '49.6.0') { return 15 }
+    return 5
+}
 function Assert-PackageDeadline([Collections.IDictionary]$Record, [double]$ElapsedSeconds) {
     # elapsedSeconds also includes finalization. Use the same sample for both limits.
     $Record.nativeWaitSeconds = $ElapsedSeconds
@@ -250,7 +256,8 @@ try {
     try { if ($native) { $native.Dispose() } } catch { $record.cleanupErrors += 'PROCESS_DISPOSE:' + $_.Exception.GetType().Name }
     try {
         if ($hostInfo -and $hostInfo.owned -is [bool] -and $hostInfo.owned) {
-            $stop = & (Join-Path $PSScriptRoot 'Stop-CoreDevelopmentServer.ps1') -ReceiptPath $hostInfo.receiptPath
+            $graceSeconds = Get-PackageStopGraceSeconds $CoreVersion
+            $stop = & (Join-Path $PSScriptRoot 'Stop-CoreDevelopmentServer.ps1') -ReceiptPath $hostInfo.receiptPath -GraceSeconds $graceSeconds
             $record.hostStop = @{ status = $stop.status; owned = $stop.owned; forcedTermination = if ($stop.PSObject.Properties['forcedTermination']) { $stop.forcedTermination } else { $null } }
             if ($stop.status -cnotin @('STOPPED', 'ALREADY_STOPPED') -or $stop.owned -ne $true -or $record.hostStop.forcedTermination -eq $true) { throw 'Owned Core did not stop normally.' }
         } elseif ($Mode -eq 'Core' -and $hostInfo -and $hostInfo.owned -is [bool] -and !$hostInfo.owned) { $record.hostStop = @{ status = 'ATTACHED_NOT_STOPPED'; owned = $false } }
