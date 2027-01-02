@@ -1489,6 +1489,7 @@ struct FLiveCoreState
     {
         if (Setup496)
         {
+            if (FixedMovementOffer) { return FixedMovementOffer; }
             if (OpeningDrawOffer) { return OpeningDrawOffer; }
             if (OpeningKeepOffer) { return OpeningKeepOffer; }
             if (PrebattleOffer) { return PrebattleOffer; }
@@ -1839,11 +1840,11 @@ private:
         FString ReserveOption;
         FString SetupUnitId;
         bool bCompleteSetupPass = false;
-        bool bSetupCommandPhase = false;
+        bool bBattleDecision = false;
         // At most one observation per later public turn during explicit recovery.
         TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
-        FString SetupCardOption;
+        FString SetupBattleOption;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;

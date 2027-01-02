@@ -3673,6 +3673,8 @@ public:
             const TCHAR* Prefix = bBlockedDiscard ? TEXT("Unavailable because Core may reveal private choices\n") : TEXT("Submit now: ");
             if (!bAvailable && State().RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
             { Prefix = TEXT("Unavailable   /   "); }
+            if (!bAvailable && State().RequestType.Equals(TEXT("select_movement_action"), ESearchCase::CaseSensitive))
+            { Prefix = TEXT("Preview only   /   "); }
             if (Option.OfferedUnit.IsSet())
             {
                 AddUnitChoice(Option, Index);
