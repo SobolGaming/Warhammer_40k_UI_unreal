@@ -1,5 +1,6 @@
 """Shared setup and Fire Overwatch offer checks for the player histories."""
 
+import json
 import runpy
 from pathlib import Path
 from types import SimpleNamespace
@@ -37,6 +38,8 @@ def check_reaction(view):
             and options[0]["payload"] == {"submission_kind": "parameterized"},
             "expected one declinable parameterized offer")
     proposal = view["pending_proposal"]
+    # The decision digest omits the interaction. Reject nonfinite values anywhere in either input.
+    json.dumps([pending, proposal], allow_nan=False)
     require(proposal == pending["payload"]["proposal_request"] and proposal["request_id"] == request_id
             and proposal["actor_id"] == B and proposal["decision_type"] == pending["decision_type"]
             and proposal["proposal_kind"] == "stratagem_target_binding"
