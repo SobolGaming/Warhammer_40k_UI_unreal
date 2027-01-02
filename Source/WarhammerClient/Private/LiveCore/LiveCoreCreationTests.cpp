@@ -2453,6 +2453,15 @@ static bool HasMovementUnits496(const FLiveCoreState& State)
 static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Control,
     const FSetupSnapshot& Action, const FString& ViewAction, ELiveCoreGroundAction Motion);
 
+static bool Reaction496(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Snapshot, TSharedPtr<FJsonObject>& Out)
+{
+    Wire::FReadError Error;
+    return Wire::ParseObject(Setup(Control, Snapshot), Out, Error) &&
+        AddOverwatch(Test, Control, Out->GetObjectField(TEXT("projection")), Snapshot.Alias(),
+            Snapshot.bB ? TEXT('b') : TEXT('a'), Snapshot.bB ? TEXT('e') : TEXT('d'));
+}
+
 // Continue the interrupted handoff. A missed an action on another device.
 // The current request identifies the responder and the permitted submission.
 static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
@@ -2464,15 +2473,9 @@ static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Cont
     Waiting.Next = Actor.Next = EAfterPlacement496::FixedReaction;
     Waiting.Revision += 7;
     Actor.Revision += 6;
-    const auto Reaction = [&](const FSetupSnapshot& Snapshot, TSharedPtr<FJsonObject>& Out)
-    {
-        Wire::FReadError Error;
-        return Wire::ParseObject(Setup(Control, Snapshot), Out, Error) &&
-            AddOverwatch(Test, Control, Out->GetObjectField(TEXT("projection")), Snapshot.Alias(),
-                Snapshot.bB ? TEXT('b') : TEXT('a'), Snapshot.bB ? TEXT('e') : TEXT('d'));
-    };
     TSharedPtr<FJsonObject> A, B;
-    if (!Check(TEXT("both viewers have independent reaction aliases"), Reaction(Waiting, A) && Reaction(Actor, B)))
+    if (!Check(TEXT("both viewers have independent reaction aliases"),
+        Reaction496(Test, Control, Waiting, A) && Reaction496(Test, Control, Actor, B)))
     { return false; }
     const auto Ready = [&](const FString& Metadata, const FString& Body)
     {
@@ -2514,6 +2517,10 @@ static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Cont
         Row->SetField(Key, Original);
         return Blocked(Name, Invalid);
     };
+    const auto Window = TEXT("view-window-") + FString::ChrN(64, TEXT('b'));
+    const auto OtherWindow = TEXT("view-window-") + FString::ChrN(64, TEXT('a'));
+    const auto Record = TEXT("view-record-") + FString::ChrN(64, TEXT('e'));
+    const auto OtherRecord = TEXT("view-record-") + FString::ChrN(64, TEXT('d'));
     if (!Reject(TEXT("request must be declinable"), Payload, TEXT("declinable"), MakeShared<FJsonValueBoolean>(false)) ||
         !Reject(TEXT("handler must also permit decline"), Payload->GetObjectField(TEXT("handler_payload")),
             TEXT("declinable"), MakeShared<FJsonValueBoolean>(false)) ||
@@ -2530,12 +2537,11 @@ static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Cont
             MakeShared<FJsonValueString>(Waiting.Alias())) ||
         !Reject(TEXT("reaction window must match the proposal"),
             Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window")), TEXT("window_id"),
-            MakeShared<FJsonValueString>(TEXT("view-window-") + FString::ChrN(64, TEXT('a')))) ||
-        !Blocked(TEXT("consistent copies cannot reuse A's timing window alias"),
-            Valid.Replace(*(TEXT("view-window-") + FString::ChrN(64, TEXT('b'))),
-                *(TEXT("view-window-") + FString::ChrN(64, TEXT('a'))))) ||
+            MakeShared<FJsonValueString>(OtherWindow)) ||
+        !Blocked(TEXT("consistent copies cannot reuse A's timing window alias"), Valid.Replace(*Window, *OtherWindow)) ||
         !Reject(TEXT("mismatched catalog record on a proposal copy"), Proposal->GetObjectField(TEXT("catalog_record")),
-            TEXT("record_id"), MakeShared<FJsonValueString>(TEXT("view-record-") + FString::ChrN(64, TEXT('d')))))
+            TEXT("record_id"), MakeShared<FJsonValueString>(OtherRecord)) ||
+        !Blocked(TEXT("consistent copies cannot reuse A's catalog record alias"), Valid.Replace(*Record, *OtherRecord)))
     { return false; }
     if (!Check(TEXT("only B receives the current free decline"),
         Ready(Metadata, Valid) && Board() && State.ViewerPlayerId == Actor.Viewer() && State.RequestId == Actor.Alias() &&
@@ -2576,12 +2582,12 @@ static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Cont
     auto Shooting = Actor;
     Shooting.Next = EAfterPlacement496::FixedShooting;
     Shooting.Revision += 11;
-    const auto Receipt = [&](const FString& Id, EReply Kind)
+    const auto Receipt = [&](const FSetupSnapshot& Next, const FString& Id, EReply Kind)
     {
-        return Delivery(Control, Shooting, Kind, Id, Actor.Cursor())
+        return Delivery(Control, Next, Kind, Id, Actor.Cursor())
             .Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision"));
     };
-    const auto Accepted = Receipt(Command.CommandId, EReply::Accepted);
+    const auto Accepted = Receipt(Shooting, Command.CommandId, EReply::Accepted);
     if (!Check(TEXT("reused request keeps input locked until the identical command is reconciled"),
         Access::Respond(Client, 200, Accepted.Replace(Shooting.Alias(), Actor.Alias())) &&
         State.bUnknown && State.bCanReconcile && NoActions(State) && !Client.CanRefresh() && !Client.CanBeginPlayerHandoff() &&
@@ -2598,25 +2604,79 @@ static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Cont
         !FString(WaitingShot->Detail).Contains(TEXT("Scouts")) && Client.BeginPlayerHandoff() &&
         DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
 
-    // A fresh direct open has no local selection or previous action. A
-    // recorded refusal consumes its command without reopening an editor.
-    TArray<FOpenRequestAttempt> Reads;
-    auto Reopened = MakeShared<FLiveCoreSession>(Launch);
-    Access::HoldRequests(Reopened.Get(), Reads);
-    Reopened->OpenExistingSession(Endpoint, Control.Id, Actor.Viewer());
-    const auto& Refused = Reopened->GetState();
-    if (!Check(TEXT("the current public reaction can be opened directly"),
-        Access::Respond(Reopened.Get(), 200, Metadata) && Access::Respond(Reopened.Get(), 200, Valid) &&
-        Refused.Overwatch && !Reopened->DeclineStratagem(*Offer) && Reopened->DeclineStratagem(*Refused.Overwatch) &&
-        Wire::ReadCommandEnvelope(Access::PendingBody(Reopened.Get()), Command, Error, Wire::EWireProfile::Contract49)))
-    { return false; }
-    Reads.Reset();
-    if (!Access::Respond(Reopened.Get(), 422, Receipt(Command.CommandId, EReply::Recorded))) { return false; }
-    Reopened->ReconcileUnknown();
-    return Check(TEXT("bound 422 is visible, final and separate from placement and path retries"),
-        Reads.IsEmpty() && Refused.LastHttpStatus == 422 && Refused.Error.Contains(TEXT("proposal_invalid")) &&
-        Refused.bLastCommandHasOutcome && !Refused.bLastCommandAccepted && Refused.bLastCommandCommitted &&
-        !Refused.bUnknown && !Refused.bCanReconcile && NoActions(Refused) && !Reopened->CanBeginPlayerHandoff());
+    // The next metadata names a new request but carries no timing window.
+    // Only the subsequent projection can distinguish reuse from a new offer.
+    auto Later = Actor;
+    Later.Revision += 9;
+    const auto NewRequest = TEXT("view-request-") + FString::ChrN(64, TEXT('7'));
+    const auto NewHash = FString::ChrN(64, TEXT('8'));
+    const auto NextDelivery = [&](const FString& Body)
+    { return Body.Replace(Actor.Alias(), *NewRequest).Replace(*Actor.Digest(), *NewHash); };
+    TSharedPtr<FJsonObject> NextReaction;
+    if (!Reaction496(Test, Control, Later, NextReaction)) { return false; }
+    const auto Header = NextDelivery(Delivery(Control, Later));
+    const auto Reused = NextDelivery(DrawJson(NextReaction));
+    const auto Fresh = Reused.Replace(*Window, *(TEXT("view-window-") + FString::ChrN(64, TEXT('c'))));
+    enum class EDecline { Refused, Direct, Replay };
+    for (const auto Case : {EDecline::Refused, EDecline::Direct, EDecline::Replay})
+    {
+        TArray<FOpenRequestAttempt> Reads;
+        auto Reopened = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Reopened.Get(), Reads);
+        Reopened->OpenExistingSession(Endpoint, Control.Id, Actor.Viewer());
+        const auto& Current = Reopened->GetState();
+        if (!Check(TEXT("the current public reaction can be opened directly"),
+            Access::Respond(Reopened.Get(), 200, Metadata) && Access::Respond(Reopened.Get(), 200, Valid) &&
+            Current.Overwatch && !Reopened->DeclineStratagem(*Offer))) { return false; }
+        const auto OriginalOffer = Current.Overwatch;
+        Reads.Reset();
+        if (!Check(TEXT("direct open binds one new decline"), Reopened->DeclineStratagem(*OriginalOffer) &&
+            Reads.Num() == 1 && Reads[0].bMutation && NoActions(Current))) { return false; }
+        const auto Body = Access::PendingBody(Reopened.Get());
+        if (!Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49)) { return false; }
+        if (Case == EDecline::Refused)
+        {
+            Reads.Reset();
+            if (!Access::Respond(Reopened.Get(), 422, Receipt(Later, Command.CommandId, EReply::Recorded))) { return false; }
+            Reopened->ReconcileUnknown();
+            if (!Check(TEXT("bound 422 is visible, final and separate from placement and path retries"),
+                Reads.IsEmpty() && Current.LastHttpStatus == 422 && Current.Error.Contains(TEXT("proposal_invalid")) &&
+                Current.bLastCommandHasOutcome && !Current.bLastCommandAccepted && Current.bLastCommandCommitted &&
+                !Current.bUnknown && !Current.bCanReconcile && NoActions(Current) && !Reopened->CanBeginPlayerHandoff()))
+            { return false; }
+            continue;
+        }
+        const bool bReplay = Case == EDecline::Replay;
+        if (bReplay && !Check(TEXT("only the original decline can reconcile a lost receipt"),
+            Access::Respond(Reopened.Get(), 0, {}) && Current.bUnknown && NoActions(Current) &&
+            Reconcile(Reopened.Get(), Reads, false, Header, true) &&
+            Access::PendingBody(Reopened.Get()).Equals(Body, ESearchCase::CaseSensitive))) { return false; }
+        const auto Journal = NextDelivery(Receipt(Later, Command.CommandId, EReply::Accepted));
+        Reads.Reset();
+        if (!Check(bReplay ? TEXT("replay retires the declined window even on a new request") :
+                TEXT("acceptance retires the declined window even on a new request"),
+            Access::Respond(Reopened.Get(), 200, Journal) && Current.bLastCommandAccepted && Current.bLastCommandCommitted &&
+            Access::Respond(Reopened.Get(), 200, Reused) && !Current.Error.IsEmpty() && NoActions(Current) &&
+            !Reopened->DeclineStratagem(*OriginalOffer) && Reopened->CanRefresh())) { return false; }
+        Reopened->Refresh();
+        if (!Check(TEXT("a distinct issued window remains available without a second automatic decline"),
+            Access::Respond(Reopened.Get(), 200, Header) && Access::Respond(Reopened.Get(), 200, Fresh) &&
+            Current.Error.IsEmpty() && Current.RequestId == NewRequest && Current.ProjectionRevision == Later.Revision &&
+            Current.Overwatch && Current.CurrentDecline() == Current.Overwatch && !Reopened->DeclineStratagem(*OriginalOffer) &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+        if (!bReplay)
+        {
+            Reads.Reset();
+            const auto NewOffer = Current.Overwatch;
+            if (!Check(TEXT("only an explicit click can decline the new window"),
+                Reopened->DeclineStratagem(*NewOffer) && Reads.Num() == 1 && Reads[0].bMutation &&
+                Wire::ReadCommandEnvelope(Access::PendingBody(Reopened.Get()), Command, Error, Wire::EWireProfile::Contract49) &&
+                Command.RequestId && *Command.RequestId == NewRequest && Command.ExpectedSessionRevision == Later.Revision))
+            { return false; }
+        }
+        Reopened->Shutdown();
+    }
+    return true;
 }
 
 // Extend the existing Fixed game. Keep the original setup, identity and handoff history.
@@ -14211,6 +14271,8 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         auto Seen = After;
         Seen.bB = true;
         Seen.Revision = Waiting.Revision + 8;
+        const bool bReaction = Step == EAfterPlacement496::FixedPath;
+        if (bReaction) { Seen.Next = EAfterPlacement496::FixedReaction; }
         const auto Other = MakeShared<FLiveCoreSession>(Launch);
         const auto& Observer = Other->GetState();
         Reads.Reset();
@@ -14220,23 +14282,37 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         {
             Other->Refresh();
             return Access::Respond(Other.Get(), 200, Delivery(Control, Seen)) &&
-                Access::Respond(Other.Get(), 200, Body) && NoActions(Observer);
+                Access::Respond(Other.Get(), 200, Body);
         };
-        const auto VisibleBoard = Setup(Control, Seen);
+        FString VisibleBoard;
+        if (bReaction)
+        {
+            TSharedPtr<FJsonObject> Reaction;
+            if (!Reaction496(Test, Control, Seen, Reaction)) { return false; }
+            VisibleBoard = DrawJson(Reaction);
+        }
+        else { VisibleBoard = Setup(Control, Seen); }
         if (!Check(TEXT("waiting viewer observes Movement without commands"),
             Access::Respond(Other.Get(), 200, Delivery(Control, At)) &&
-            Access::Respond(Other.Get(), 200, At.Next == EAfterPlacement496::FixedPath ?
-                PathView496(At) : Setup(Control, At)) && Observer.Error.IsEmpty() && NoActions(Observer)) ||
+            Access::Respond(Other.Get(), 200, bReaction ? PathView496(At) : Setup(Control, At)) &&
+            Observer.Error.IsEmpty() && NoActions(Observer)) ||
             !Check(TEXT("an external move cannot shift a bystander"),
                 AdvanceObserver(WithMovedScouts(VisibleBoard, 25, TEXT("army-beta:scout-redeploy-unit:1"))) &&
-                !Observer.Error.IsEmpty() && Other->CanRefresh()) ||
-            !Check(TEXT("waiting viewer refreshes a completed external move"),
+                !Observer.Error.IsEmpty() && NoActions(Observer) && Other->CanRefresh()) ||
+            !Check(bReaction ? TEXT("B can respond after A completes the observed path on another device") :
+                    TEXT("waiting viewer refreshes a completed external move"),
                 AdvanceObserver(WithMovedScouts(VisibleBoard, 25)) && Observer.Error.IsEmpty() &&
+                (bReaction ? Observer.Overwatch && Observer.CurrentDecline() == Observer.Overwatch &&
+                    Observer.RequestId == Seen.Alias() && Observer.ViewerPlayerId == Seen.Viewer() &&
+                    !Observer.Deployment && !Observer.OpeningButtonOffer() : NoActions(Observer)) &&
                 Observer.Models.Num() == 10 && Observer.Models.ContainsByPredicate([](const auto& Model)
-                    { return Model.PlacedUnitId == MoveScouts && Model.PositionInches.X == 6 && Model.FacingDegrees == 25; })) ||
-            !Check(TEXT("a stale board cannot undo the move at the same revision"),
-                AdvanceObserver(VisibleBoard) && !Observer.Error.IsEmpty() &&
-                !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }))) { return false; }
+                    { return Model.PlacedUnitId == MoveScouts && Model.PositionInches.X == 6 && Model.FacingDegrees == 25; })))
+        { return false; }
+        const auto Previous = Observer.Overwatch;
+        if (!Check(TEXT("a stale board cannot undo the move at the same revision"),
+            AdvanceObserver(VisibleBoard) && !Observer.Error.IsEmpty() && NoActions(Observer) &&
+            (!Previous || !Other->DeclineStratagem(*Previous)) &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
         Other->Shutdown();
     }
 
