@@ -23395,7 +23395,14 @@ static bool MatchesSelections(const FLiveCoreSetup496& Next, const FLiveCoreSetu
         (!Current || Current->TargetObjective.IsEmpty() || (Before && !Before->IssuedOptions.IsEmpty() &&
             !Earlier.Offers(TEXT("tempting:") + Current->TargetObjective)))) { return false; }
     if (!Before) { return true; }
-    if (!Current) { return !Before->HasCards() && !Before->bTargetResolved; }
+    // A second interrupted read can already owe an objective even
+    // though neither header carries a hand. CarryTargetObservation
+    // transfers that obligation after the header passes this check.
+    if (!Current)
+    {
+        return !Before->HasCards() && (!Before->bTargetResolved ||
+            (Next.Digest.IsEmpty() && Next.AfterDeployment == EAfterDeployment496::FollowingDrawn && !bPending));
+    }
     if (bOwner && !Before->UnconfirmedTargetIds.IsEmpty() &&
         !Before->UnconfirmedTargetIds.ContainsByPredicate([&](const FString& Id)
         { return Exact(Id, TEXT("tempting:") + Current->TargetObjective); })) { return false; }

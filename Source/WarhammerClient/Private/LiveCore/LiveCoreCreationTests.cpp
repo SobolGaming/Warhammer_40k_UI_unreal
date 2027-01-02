@@ -1473,40 +1473,25 @@ struct FSetupSnapshot
             Next == EAfterPlacement496::FixedReaction || CommandB496(Next)); }
         return Revealed() ? bB != Placed() : bB == (Choices == 1);
     }
+    // Store each generated alias on its snapshot so a later prompt
+    // cannot index past a table or invalidate another snapshot's ID.
+    mutable FString GeneratedRequest;
+    const TCHAR* NumberedRequest(TCHAR Digit, int32 Index) const
+    {
+        const FString Number = FString::Printf(TEXT("%02d"), Index);
+        const FString Value = TEXT("view-request-") + FString::ChrN(64 - Number.Len(), Digit) + Number;
+        if (GeneratedRequest != Value) { GeneratedRequest = Value; }
+        return *GeneratedRequest;
+    }
     const TCHAR* SelectionAlias() const
     {
         if (!Placed()) { return bB ? PlaceRequest : DeployRequest; }
-        // Each viewer has distinct aliases, including on the first public decision after a draw.
         if (Next >= EAfterPlacement496::FixedAction)
         {
-            static const FString Requests[] = {
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("01"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("01"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("02"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("02"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("03"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("03"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("04"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("04"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("05"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("05"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("06"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("06"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("08"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("08"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("09"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("09"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("10"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("10"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("11"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("11"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("12"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("12"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("13"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("13")
-            };
+            // 07 belongs to the distinct Overwatch window.
+            const int32 Offset = int32(Next) - int32(EAfterPlacement496::FixedAction);
             const int32 Followup = Next == EAfterPlacement496::DrawnB ? CardActions : 0;
-            return *Requests[2 * (int32(Next) - int32(EAfterPlacement496::FixedAction) + Followup) + int32(bB)];
+            return NumberedRequest(bB ? TEXT('e') : TEXT('d'), Offset + 1 + int32(Offset >= 6) + Followup);
         }
         if (TacticalMovement())
         {
@@ -1520,21 +1505,7 @@ struct FSetupSnapshot
         }
         if (Drawn())
         {
-            if (CardActions > 2)
-            {
-                // Distinct aliases for each additional private or public decision.
-                static const TArray<FString> Requests = []()
-                {
-                    TArray<FString> Aliases;
-                    for (int32 Index = 3; Index <= 9; ++Index)
-                    {
-                        for (const TCHAR Digit : {TEXT('3'), TEXT('4')})
-                        { Aliases.Add(TEXT("view-request-") + FString::ChrN(62, Digit) + FString::Printf(TEXT("%02d"), Index)); }
-                    }
-                    return Aliases;
-                }();
-                return *Requests[2 * (CardActions - 3) + int32(bB)];
-            }
+            if (CardActions > 2) { return NumberedRequest(bB ? TEXT('4') : TEXT('3'), CardActions); }
             if (CardActions == 1)
             {
                 return bB ? TEXT("view-request-2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e") :
@@ -1619,7 +1590,10 @@ struct FSetupSnapshot
     FString Digest() const
     {
         if ((Next == EAfterPlacement496::Drawn || Next == EAfterPlacement496::DrawnB) && CardActions)
-        { return FString::ChrN(63, bB ? TEXT('d') : TEXT('e')) + FString::FromInt(CardActions); }
+        {
+            const FString Suffix = FString::FromInt(CardActions);
+            return FString::ChrN(64 - Suffix.Len(), bB ? TEXT('d') : TEXT('e')) + Suffix;
+        }
         if (Next >= EAfterPlacement496::FixedAction)
         { return FString::ChrN(62, bB ? TEXT('0') : TEXT('f')) + FString::Printf(TEXT("%02x"), 20u + static_cast<uint32>(Next)); }
         if (Next != EAfterPlacement496::RedeployA)
@@ -2855,13 +2829,36 @@ static bool CheckFollowingTarget496(FAutomationTestBase& Test, const FControl& C
     auto ChangedTarget = Guard;
     ChangedTarget.TargetMarker = Guard.Targets[0];
     const auto GuardHeader = Delivery(Control, Guard);
+    const auto GuardView = BothHands(Guard);
+    // Lose two successive projections while A answers on a different
+    // client. The interrupted headers carry an obligation, not an answer.
+    {
+        TArray<FOpenRequestAttempt> Reads;
+        auto Remote = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Remote.Get(), Reads);
+        const auto& Seen = Remote->GetState();
+        const auto Read = [&](const FString& Metadata, int32 Status, const FString& Body)
+        {
+            Remote->OpenExistingSession(Endpoint, Control.Id, Guard.Viewer());
+            return Access::Respond(Remote.Get(), 200, Metadata) && Access::Respond(Remote.Get(), Status, Body);
+        };
+        auto Missing = Guard;
+        Missing.Pair.First.bResolved = false;
+        Missing.TargetMarker = nullptr;
+        if (!Test.TestTrue(TEXT("Objective / two lost projections keep the owner's confirmation pending"),
+            Read(Delivery(Control, Target), 503, {}) && !Seen.bHasSession && NoActions(Seen) &&
+            Read(GuardHeader, 503, {}) && !Seen.bHasSession && NoActions(Seen) &&
+            Read(GuardHeader, 200, BothHands(Missing)) && !Seen.Error.IsEmpty() && !Seen.bHasSession && NoActions(Seen) &&
+            Read(GuardHeader, 200, GuardView) && ResultVisible(Seen, Guard) &&
+            !Reads.ContainsByPredicate([](const auto& Call) { return Call.bMutation; }))) { return false; }
+    }
     Choices->ContinuePlayerHandoff();
     if (!Test.TestTrue(TEXT("Objective / a different offered marker cannot confirm A's answer"),
         Access::Respond(Choices.Get(), 200, GuardHeader) && Access::Respond(Choices.Get(), 200, BothHands(ChangedTarget)) &&
         !Active.Error.IsEmpty() && DisplayClearedForHandoff(Active) && NoActions(Active))) { return false; }
     Choices->ContinuePlayerHandoff();
     if (!Test.TestTrue(TEXT("Guard / B confirms the chosen marker before receiving the issued rows"),
-        Access::Respond(Choices.Get(), 200, GuardHeader) && Access::Respond(Choices.Get(), 200, BothHands(Guard)) &&
+        Access::Respond(Choices.Get(), 200, GuardHeader) && Access::Respond(Choices.Get(), 200, GuardView) &&
         ResultVisible(Active, Guard) && !Active.bLastCommandHasOutcome)) { return false; }
 
     const auto GuardButton = Active.OpeningButtonOffer();
