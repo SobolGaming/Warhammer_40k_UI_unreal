@@ -27519,8 +27519,7 @@ FString FLiveCoreState::OpeningTacticalSummary() const
     if (Setup496->FollowingHand)
     {
         Append(TEXT("B"), *Setup496->FollowingHand);
-        for (const auto& Entry : Setup496->FollowingPaymentHistory) { Summary += TEXT("
-") + Entry; }
+        for (const auto& Entry : Setup496->FollowingPaymentHistory) { Summary += TEXT("\n") + Entry; }
     }
     return Summary;
 }

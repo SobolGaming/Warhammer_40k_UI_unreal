@@ -872,7 +872,7 @@ static bool GuardHistory496(const FLiveCoreState& View, const TArray<FSelection4
         GuardLines += TEXT("\n") + MarkerName496(Answer->Objective) + TEXT(": ") +
             (Answer->Unit.IsEmpty() ? FString(TEXT("Skip")) : SelectionName496(View, Answer->Unit));
     }
-    Summary += FString::Printf(TEXT("\nGuards: %d"), Choices.Num()) + GuardLines;
+    Summary += FString::Printf(TEXT("\nGuard decisions: %d"), Choices.Num()) + GuardLines;
     return true;
 }
 
