@@ -746,7 +746,7 @@ static void Declaration(const FControl& Control, const TCHAR* Request, ESetupVie
 enum class EFirstUnit496 { Selection, Placement, Placed, AlphaScouts, AlphaDeep, AlphaVehicle };
 enum class EAfterPlacement496
 {
-    RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders, TacticalMovement, FixedAction, FixedRemaining
+    RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders, TacticalMovement, FixedAction, FixedRemaining, FixedLast, FixedShooting
 };
 
 static bool AlphaPlacement496(EFirstUnit496 Unit)
@@ -882,14 +882,32 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
         {
             Ids.Add(TEXT(R"("advance")"));
             Ids.Add(TEXT(R"("normal_move")"));
+            if (bBattle496) { Ids.Add(TEXT(R"("fall_back")")); }
             Ids.Add(TEXT(R"("remain_stationary")"));
             Options.Add(TEXT(R"({"option_id":"advance","label":"Advance","payload":{"movement_phase_action":"advance",
                 "unit_instance_id":"army-alpha:scout-redeploy-unit","movement_mode":"advance"}})"));
             Options.Add(TEXT(R"({"option_id":"normal_move","label":"Normal Move","payload":{"movement_phase_action":"normal_move",
                 "unit_instance_id":"army-alpha:scout-redeploy-unit","movement_mode":"normal"}})"));
+            if (bBattle496)
+            {
+                Options.Add(TEXT(R"({"option_id":"fall_back","label":"Fall Back","payload":{"movement_phase_action":"fall_back",
+                    "unit_instance_id":"army-alpha:scout-redeploy-unit","movement_mode":"fall_back"}})"));
+            }
             Options.Add(TEXT(R"({"option_id":"remain_stationary","label":"Remain Stationary","payload":{
                 "movement_phase_action":"remain_stationary","unit_instance_id":"army-alpha:scout-redeploy-unit",
                 "movement_inches":0,"model_movements":[],"witness":null}})"));
+        }
+        else if (Next == EAfterPlacement496::FixedShooting)
+        {
+            Ids = {TEXT(R"("army-alpha:scout-redeploy-unit")"), TEXT(R"("complete_shooting_phase")")};
+            for (const auto& Id : Ids)
+            { Refs.Add(FString::Printf(TEXT(R"({"reference_kind":"decision_option","reference_id":%s})"), *Id)); }
+            Options.Add(TEXT(R"({"option_id":"army-alpha:scout-redeploy-unit","label":"Scouts",
+                "payload":{"unit_instance_id":"army-alpha:scout-redeploy-unit"}})"));
+            Options.Add(TEXT(R"({"option_id":"complete_shooting_phase","label":"Complete Shooting Phase","payload":{
+                "submission_kind":"complete_shooting_phase","game_id":"@game","battle_round":1,"phase":"shooting",
+                "active_player_id":"player-a","phase_body_status":"shooting_phase_complete",
+                "skipped_unit_ids":["army-alpha:scout-redeploy-unit"]}})"));
         }
         else if (bBattle)
         {
@@ -905,8 +923,11 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
                     "unit_location":"%s"}})"), Unit, Label, Unit, Unit, *FString::Join(Members, TEXT(",")),
                     (bBattle496 ? !PlacedAlpha.Contains(Unit) : Count == 1) ? TEXT("strategic_reserves") : TEXT("battlefield")));
             };
-            Movement(TEXT("army-alpha:deep-strike-unit"), TEXT("CORE Deep Strike Unit"), 3);
-            if (!bSecond) { Movement(MoveScouts, TEXT("CORE Intercessor-like Infantry"), 5); }
+            if (Next != EAfterPlacement496::FixedLast)
+            {
+                Movement(TEXT("army-alpha:deep-strike-unit"), TEXT("CORE Deep Strike Unit"), 3);
+                if (!bSecond) { Movement(MoveScouts, TEXT("CORE Intercessor-like Infantry"), 5); }
+            }
             Movement(TEXT("army-alpha:strategic-reserve-unit"), TEXT("CORE Vehicle Monster"), 1);
         }
         else if (bDeployed)
@@ -963,8 +984,8 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
         if (bBattle496 && (bAction || bSecond))
         {
             // Vary both the action and unit order while keeping the descriptor and board references aligned.
-            Ids.Swap(0, Ids.Num() - 1);
-            Options.Swap(0, Options.Num() - 1);
+            Ids.Swap(0, 1);
+            Options.Swap(0, 1);
             if (bSecond) { Refs.Swap(0, Refs.Num() - 1); }
         }
         if (bPrebattle || bDraw || bAction)
@@ -980,11 +1001,13 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
                 TEXT(R"("stage":"battle","current_setup_step":null)"));
             Body.ReplaceInline(TEXT(R"("battle_round":0,"current_battle_phase":null,"active_player_id":null)"),
                 TEXT(R"("battle_round":1,"current_battle_phase":"@phase","active_player_id":"player-a")"));
-            Body.ReplaceInline(TEXT("@type"), bAction ? TEXT("select_movement_action") :
+            const bool bShooting = Next == EAfterPlacement496::FixedShooting;
+            Body.ReplaceInline(TEXT("@type"), bShooting ? TEXT("select_shooting_unit") : bAction ? TEXT("select_movement_action") :
                 bDraw ? TEXT("draw_tactical_secondary_missions") : TEXT("select_movement_unit"));
             Body.ReplaceInline(TEXT("@context"), TEXT(R"("game_id":"@game","battle_round":1,"phase":"@phase",@extra)"));
-            Body.ReplaceInline(TEXT("@phase"), bDraw ? TEXT("command") : TEXT("movement"));
-            Body.ReplaceInline(TEXT("@extra"), bDraw ? TEXT(R"("draw_count":2)") :
+            Body.ReplaceInline(TEXT("@phase"), bShooting ? TEXT("shooting") : bDraw ? TEXT("command") : TEXT("movement"));
+            Body.ReplaceInline(TEXT("@extra"), bShooting ? TEXT(R"("active_player_id":"player-a")") :
+                bDraw ? TEXT(R"("draw_count":2)") :
                 TEXT(R"("active_player_id":"player-a","source_rule_id":"gw-11e-core-rules:movement-phase:move-units-step")"));
             if (bDraw && !bTacticalB && !bBattle496)
             {
@@ -1386,15 +1409,19 @@ struct FSetupSnapshot
     {
         if (!Placed()) { return bB ? PlaceRequest : DeployRequest; }
         // Each viewer has distinct aliases, including on the first public decision after a draw.
-        if (Next == EAfterPlacement496::FixedAction || Next == EAfterPlacement496::FixedRemaining)
+        if (Next >= EAfterPlacement496::FixedAction)
         {
             static const FString Requests[] = {
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("01"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("01"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("02"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("02")
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("02"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("03"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("03"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("04"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("04")
             };
-            return *Requests[(Next == EAfterPlacement496::FixedAction ? 0 : 2) + int32(bB)];
+            return *Requests[2 * (int32(Next) - int32(EAfterPlacement496::FixedAction)) + int32(bB)];
         }
         if (TacticalMovement())
         {
@@ -1507,6 +1534,8 @@ struct FSetupSnapshot
     {
         if (Next == EAfterPlacement496::Drawn && CardActions)
         { return FString::ChrN(63, bB ? TEXT('d') : TEXT('e')) + FString::FromInt(CardActions); }
+        if (Next >= EAfterPlacement496::FixedAction)
+        { return FString::ChrN(62, bB ? TEXT('0') : TEXT('f')) + FString::Printf(TEXT("%02x"), 20u + static_cast<uint32>(Next)); }
         if (Next != EAfterPlacement496::RedeployA)
         { return FString::ChrN(63, bB ? TEXT('0') : TEXT('f')) + FString::Printf(TEXT("%x"), 6u + static_cast<uint32>(Next)); }
         if (Board.Num() || AlphaPlacement496(FirstUnit))
@@ -1572,7 +1601,8 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
     {
         Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
         if (View.Battle()) { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
-        Status->SetStringField(TEXT("decision_type"), View.Next == EAfterPlacement496::FixedAction ? TEXT("select_movement_action") :
+        Status->SetStringField(TEXT("decision_type"), View.Next == EAfterPlacement496::FixedShooting ? TEXT("select_shooting_unit") :
+            View.Next == EAfterPlacement496::FixedAction ? TEXT("select_movement_action") :
             View.TacticalMovement() ? TEXT("select_movement_unit") :
             View.DeclinedOrders() ? TEXT("replace_tactical_secondary_mission") :
             View.Drawn() ? FollowType(View.Follow, View.bB, EDrawOwner::A) :
@@ -2435,10 +2465,12 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     const auto Stale = State.OpeningButtonOffer();
     if (!Test.TestTrue(TEXT("Movement / the reordered action offer retains unsupported path rows for display only"),
         Prompt && FString(Prompt->Title) == TEXT("Movement") && Stale && Stale == State.FixedMovementOffer &&
-        State.RequestType == TEXT("select_movement_action") && State.Options.Num() == 3 &&
-        State.Options[0].Id == HoldScouts && State.HasAvailableOption(HoldScouts) && State.FiniteOptionLabel(0) == FString(TEXT("Remain Stationary   /   ")) + MoveScouts &&
-        State.FiniteOptionLabel(1) == FString(TEXT("Normal Move   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("normal_move")) &&
-        State.FiniteOptionLabel(2) == FString(TEXT("Advance   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("advance")) &&
+        State.RequestType == TEXT("select_movement_action") && State.Options.Num() == 4 &&
+        State.FiniteOptionLabel(0) == FString(TEXT("Normal Move   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("normal_move")) &&
+        State.FiniteOptionLabel(1) == FString(TEXT("Advance   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("advance")) &&
+        State.FiniteOptionLabel(2) == FString(TEXT("Fall Back   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("fall_back")) &&
+        State.Options.Last().Id == HoldScouts && State.HasAvailableOption(HoldScouts) &&
+        State.FiniteOptionLabel(3) == FString(TEXT("Remain Stationary   /   ")) + MoveScouts &&
         InspectReserveUnit(State, Reserves.Last()) == INDEX_NONE)) { return false; }
 
     Client.Refresh();
@@ -2449,16 +2481,59 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     Client.SubmitOption(HoldScouts, Stale);
     Client.SubmitOption(TEXT("normal_move"), State.OpeningButtonOffer());
     Client.SubmitOption(TEXT("advance"), State.OpeningButtonOffer());
+    Client.SubmitOption(TEXT("fall_back"), State.OpeningButtonOffer());
     if (!Test.TestTrue(TEXT("Movement / no write from stale clicks or disabled actions"),
         Attempts.IsEmpty() && State.HasAvailableOption(HoldScouts) && Access::PendingBody(Client).IsEmpty())) { return false; }
 
     if (!Submit(Action, Remaining, HoldScouts, Setup(Control, Remaining), false)) { return false; }
     const auto Later = ReserveUnitRows(State);
-    return Test.TestTrue(TEXT("Movement / the smaller reordered offer replaces the earlier list and reserve bindings"),
+    if (!Test.TestTrue(TEXT("Movement / the smaller reordered offer replaces the earlier list and reserve bindings"),
         HasMovementUnits496(State) && State.Options.Num() == 2 && Later.Num() == 2 &&
         State.Options[0].Id == MoveVehicle && State.Options.Last().Id == MoveDeep &&
         !State.HasAvailableOption(MoveScouts) && InspectReserveUnit(State, Reserves.Last()) == INDEX_NONE &&
-        InspectReserveUnit(State, Later.Last()) == 1 && Later.Last().ModelIds.Num() == 3);
+        InspectReserveUnit(State, Later.Last()) == 1 && Later.Last().ModelIds.Num() == 3)) { return false; }
+
+    // Another device advances past an intermediate action. B sees a new
+    // unit inventory at the same kind of prompt, with B's own revision.
+    auto Observer = Remaining;
+    Observer.Next = EAfterPlacement496::FixedLast;
+    Observer.bB = true;
+    Observer.Revision += 5;
+    const auto Old = State.OpeningButtonOffer();
+    Attempts.Reset();
+    if (!Client.BeginPlayerHandoff()) { return false; }
+    Client.ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Movement / B sees a later unit list without acquiring A's controls"),
+        Access::Respond(Client, 200, Delivery(Control, Observer)) && Access::Respond(Client, 200, Setup(Control, Observer)) &&
+        State.Error.IsEmpty() && State.ViewerPlayerId == Observer.Viewer() && NoActions(State) &&
+        !State.FixedMovementOffer && State.Options.IsEmpty() && Client.BeginPlayerHandoff())) { return false; }
+    Client.ContinuePlayerHandoff();
+    if (!Access::Respond(Client, 200, Delivery(Control, Remaining)) ||
+        (State.bBusy && !Access::Respond(Client, 200, Setup(Control, Remaining)))) { return false; }
+    Client.SubmitOption(MoveDeep, Old);
+    if (!Test.TestTrue(TEXT("Movement / A cannot restore the retired two-unit list after handback"),
+        DisplayClearedForHandoff(State) && NoActions(State) && !State.Error.IsEmpty() &&
+        Access::PendingBody(Client).IsEmpty())) { return false; }
+
+    auto Shooting = Remaining;
+    Shooting.Next = EAfterPlacement496::FixedShooting;
+    Shooting.Revision += 10;
+    const auto Boundary = Setup(Control, Shooting);
+    const auto Read = [&](const FString& Projection)
+    {
+        Client.ContinuePlayerHandoff();
+        return Access::Respond(Client, 200, Delivery(Control, Shooting)) && Access::Respond(Client, 200, Projection);
+    };
+    if (!Test.TestTrue(TEXT("Movement / malformed Shooting descriptor and mismatched board candidates stay hidden"),
+        Read(Boundary.Replace(TEXT("interaction-descriptor-v2-variants"), TEXT("invalid"))) &&
+        DisplayClearedForHandoff(State) && !State.Error.IsEmpty() &&
+        Read(Boundary.Replace(TEXT("decision_option"), TEXT("unrelated"))) &&
+        DisplayClearedForHandoff(State) && !State.Error.IsEmpty())) { return false; }
+    return Test.TestTrue(TEXT("Movement / authenticated Shooting handback restores the board without commands"),
+        Read(Boundary) && State.Error.IsEmpty() && State.ViewerPlayerId == Shooting.Viewer() &&
+        State.ProjectionRevision == Shooting.Revision && State.Models.Num() == 10 && NoActions(State) &&
+        !State.FixedMovementOffer && State.Options.IsEmpty() &&
+        !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; }));
 }
 
 // A journal confirms the submitted answer. An external payment may
@@ -7690,8 +7765,9 @@ bool FLiveCoreOpeningMetadata496Test::RunTest(const FString&)
     BadOpen(TEXT("B refuses missing overlays"), Active.Replace(TEXT("rules_overlay_ids"), TEXT("missing")));
     BadOpen(TEXT("Battle metadata cannot request a secondary mission selection"), Active.Replace(TEXT("\"setup\""), TEXT("\"battle\"")));
     BadOpen(TEXT("B cannot own a private reserve request"), Active.Replace(TEXT("select_secondary_missions"), TEXT("select_reserve_declaration")));
-    BadOpen(TEXT("B cannot own the first battle request"),
-        Active.Replace(TEXT("\"setup\""), TEXT("\"battle\"")).Replace(TEXT("select_secondary_missions"), TEXT("select_movement_unit")));
+    BadOpen(TEXT("Movement metadata cannot authorize a conflicting setup projection"),
+        Active.Replace(TEXT("\"setup\""), TEXT("\"battle\"")).Replace(TEXT("select_secondary_missions"), TEXT("select_movement_unit")),
+        Setup(Control, B1));
     for (bool bPlacement : {false, true})
     {
         TSharedPtr<FJsonObject> Row;

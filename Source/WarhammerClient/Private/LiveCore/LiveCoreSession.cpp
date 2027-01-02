@@ -183,6 +183,21 @@ struct FLiveCoreSetup496
     // Only the actor retains actionable rows. A receipt carries its selection
     // until the corresponding full projection can confirm the selected unit.
     FString MovementActor, MovementUnit;
+    // Both viewers see the public unit choices. Retire superseded lists even
+    // across skipped prompts, independently of order or viewer-local aliases.
+    TArray<FString> PublicMovementUnits;
+    bool SameMovementPrompt(const FLiveCoreSetup496& Other) const
+    {
+        if (!FMissionKey::Matches(DrawDecision, Other.DrawDecision) ||
+            !FMissionKey::Matches(MovementActor, Other.MovementActor) ||
+            !FMissionKey::Matches(MovementUnit, Other.MovementUnit) ||
+            PublicMovementUnits.Num() != Other.PublicMovementUnits.Num()) { return false; }
+        for (int32 Index = 0; Index < PublicMovementUnits.Num(); ++Index)
+        {
+            if (!FMissionKey::Matches(PublicMovementUnits[Index], Other.PublicMovementUnits[Index])) { return false; }
+        }
+        return true;
+    }
     bool CanChooseMovement() const
     {
         return AfterDeployment == EAfterDeployment496::Movement &&
@@ -19780,7 +19795,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
     const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
     if (!Array(Board, TEXT("legal_candidate_refs"), Refs)) { return false; }
-    if (bUnit && (!FiniteEntityInteraction(Object(Request, TEXT("interaction")), TEXT("unit")) ||
+    if (!bAction && (!FiniteEntityInteraction(Object(Request, TEXT("interaction")), TEXT("unit")) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || Refs->Num() != Options.Num())) { return false; }
 
     bool bReserve = false;
@@ -19814,7 +19829,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
         FLiveCoreOption Issued;
         if (!Data || Row->Values.Num() != 3 || !String(Row, TEXT("option_id"), Issued.Id) || !SafeId(Issued.Id) ||
             !String(Row, TEXT("label"), Issued.Label) || Issued.Label.TrimStartAndEnd().IsEmpty()) { return false; }
-        if (bUnit)
+        if (!bAction)
         {
             const auto& Value = (*Refs)[Index];
             const auto Ref = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
@@ -19838,12 +19853,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
         }
         State.Options.Add(MoveTemp(Issued));
     }
-    if (bUnit)
-    {
-        BindUnitOptions(View, Request, Options, Models, Game, State, INDEX_NONE, Actor);
-        if (State.Options.ContainsByPredicate([](const auto& Row) { return !Row.OfferedUnit; })) { return false; }
-    }
-    else if (bAction)
+    if (bAction)
     {
         FString Selected;
         if (!MovementActionContext(View, Request, Game, State, Actor, 1, Selected) ||
@@ -19851,16 +19861,27 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     }
     else
     {
-        // Read-only Shooting boundary. Validate the finite descriptor, but
-        // do not turn a new kind of request into a Movement command.
-        TArray<FString> Candidates;
-        const auto UI = Object(Request, TEXT("interaction"));
-        if (!Exact(Setup.DrawDecision, FirstShooting) ||
-            !StringIds(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), Candidates) ||
-            !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || Candidates.Num() != Options.Num()) { return false; }
-        for (int32 Index = 0; Index < Candidates.Num(); ++Index)
-        { if (!Exact(Candidates[Index], State.Options[Index].Id)) { return false; } }
+        // Share the entity descriptor, roster join and completion binding.
+        // Shooting is a read-only boundary. Only Movement publishes rows.
+        const int32 Completion = bUnit ? INDEX_NONE : State.Options.IndexOfByPredicate(
+            [](const auto& Row) { return Exact(Row.Id, CompleteShooting); });
+        if (!bUnit && (!Exact(Setup.DrawDecision, FirstShooting) || Completion == INDEX_NONE)) { return false; }
+        BindUnitOptions(View, Request, Options, Models, Game, State, Completion, Actor);
+        for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+        {
+            const auto& Row = State.Options[Index];
+            if (Index == Completion)
+            {
+                if (Row.SkippedShootingUnitIds.IsEmpty()) { return false; }
+                continue;
+            }
+            if (!Row.OfferedUnit) { return false; }
+            if (bUnit) { Setup.PublicMovementUnits.Add(Row.Id); }
+        }
+        Setup.PublicMovementUnits.Sort([](const FString& A, const FString& B)
+            { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
     }
+
     const auto Turn = ReadBattleTurn(View, State, Actor, false, ECoreProfile::Core496, Delivery->FixedPair);
     if (!Turn) { return false; }
     if (!Setup.CanChooseMovement())
@@ -21085,7 +21106,7 @@ static bool CurrentTurnRow(const FLiveCoreState& State, const FLiveCoreOpeningOf
     const auto& Delivery = *Issued.Scout;
     if (!View.CanChooseMovement() || !Exact(View.DrawDecision, State.RequestType) ||
         !Exact(View.MovementActor, Delivery.Actor) || !CurrentTurn(State, Delivery) ||
-        Row.bAvailable != View.Offers(Row.Id) || Row.ReserveFigures || Row.ReserveMovement ||
+        Row.ReserveFigures || Row.ReserveMovement ||
         !Exact(View.MovementUnit, Delivery.Unit)) { return false; }
     if (Exact(State.RequestType, MovementAction))
     {
@@ -31009,10 +31030,11 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
             const auto& Old = View.Value;
             if (!Exact(View.Key, ExpectedViewerPlayerId) && Old && !Old->Digest.IsEmpty() &&
                 Old->AfterDeployment == Published.AfterDeployment &&
-                !Exact(Old->DrawDecision, Published.DrawDecision) &&
-                (Old->AfterDeployment == EAfterDeployment496::Movement ||
-                (LiveCoreProtocol::Setup496::IsPublicPrompt(Old->DrawDecision) ||
-                 LiveCoreProtocol::Setup496::IsPublicPrompt(Published.DrawDecision))))
+                (Old->AfterDeployment == EAfterDeployment496::Movement ?
+                    !Old->SameMovementPrompt(Published) :
+                    (!Exact(Old->DrawDecision, Published.DrawDecision) &&
+                        (LiveCoreProtocol::Setup496::IsPublicPrompt(Old->DrawDecision) ||
+                         LiveCoreProtocol::Setup496::IsPublicPrompt(Published.DrawDecision)))))
             { PreviousSetupCheckpoints.AddUnique({Old->Cursor, Old->Hash}); }
         }
         // Only a full, verified projection settles a skipped request.
