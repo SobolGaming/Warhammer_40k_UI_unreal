@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 1060, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1061, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-SHOOTER — Choose a shooter and shooting type on 49.6
+
+On `codex/p2-shooter-496`, continue from the [Movement exit](#p2-exit--from-movement-to-the-first-shooting-choice-on-496). Use the issued finite options in the [Core contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/docs/ADAPTER_DECISION_CONTRACT.md). The standard route can finish without an attack. No targeting, weapon declaration, reaction activation or following Command input in this slice.
+
+- [ ] Present each issued shooter, explicit completion and shooting type to its actor. Bind the selected row to the viewer, request, game, session, actor, revision, board, unit and applicable source aliases. Reuse the common command and recovery boundary. Preserve stale, replay, uncertain delivery, refusal, refresh, privacy and handoff checks. Fix the stale pre-battle handoff heading observed in P2-EXIT.
+- [ ] Follow the authoritative response through repeated shooter choices or the observed read-only Command draw. Preserve cards, CP, VP, models and board. Do not assume a specific count, unit, shooting type, outcome, actor or phase sequence. Keep unsupported interactions closed.
+- [ ] Replace obsolete stop assertions. Test variable rows, malformed bindings, stale offers, handoff and recovery with shared controls. Extend the existing real game with both Scouts and vehicle deployed through shooter, type and explicit completion when issued. Record test and timing changes.
+
+### Shooter verification
+
+**Frontier slot 47 on parent `b44b566e0e062d48062e65225ec41888e1595010`.** Use [the frontier schedule](#choose-complementary-games). Next scheduled expansion is slot 50.
+
+- [ ] Freeze the runtime source, complete independent CODE and requirements reviews, build the Windows Development Editor and run focused interaction, privacy and recovery tests, discovery, the five Slate controls, Unit and Camera, launcher controls, [ordered histories](../development/history-discovery.md#commands) and both transport checks.
+- [ ] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in independent 49.6.0 games, plus the delayed observer. Build and check Resources, Managed, Attach, 49.5, 49.4 and default in the verified [current installation](#windows-playtest-slot). Record the actual requests, any gaps and timing. Linux remains untested.
+- [ ] **P2-SHOOTER496-V1, required before merge.** Codex runs one visible Managed game when the display is free. No owner retest is required. Use Windows x64, UE 5.8.3 and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [build and install](../development/p2-selection-496.md#prepare-and-compile) with both `$expectedSource` values set to the reviewed runtime SHA and a fresh copy label. Use that receipt with the [Managed launch steps](../development/p2-outcome-496.md#build-and-verify). Verify the physical current installation before every launch. Allow one game window for up to 23 minutes for entry and observation. Keep request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check the [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both A units. Place both squads at the [Scout positions](../development/p2-selection-496.md#scout-positions). Pass both redeploys and pre-battle actions. Use Hand off and Ready for each viewer change.
+2. Select the Scouts, Deep Strike and the vehicle in turn when offered. Choose Remain Stationary for each. Inspect the issued reaction on both viewers. Check privacy, actor, description and unchanged board. Refresh the actor, decline once and verify the response and actual next request.
+3. Check Shooting handoff, refresh A and select the Scouts. Check the displayed shooting types, choose Normal if offered and inspect the actual outcome. Refresh both players and verify the next prompt and privacy, ten placed and four unplaced models, CP, VP, missions and terrain. Record the fixed executable path, hash, statuses, captures, timings and clean shutdown. Investigate unexpected responses. Do not force the game forward.
 
 ## P2-EXIT — From Movement to the first Shooting choice on 49.6
 
