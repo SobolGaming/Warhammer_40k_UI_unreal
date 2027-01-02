@@ -186,6 +186,29 @@ struct FLiveCoreSetup496
     // Only compare these aliases within the authenticated viewer's namespace.
     // The original action/result survive a rejected path. Its proposal does not.
     FString PathSource, PathResult, RejectedPath;
+    bool bNormalListed = false;
+
+    bool PathIncludes(const FString& ModelId) const
+    {
+        const auto Key = MovementUnit + TEXT("/") + ModelId;
+        return Members.ContainsByPredicate([&](const auto& Id) { return FMissionKey::Matches(Id, Key); });
+    }
+    // Retain only endpoints for already public models. Never transfer
+    // intermediate poses or any other part of a player's path draft.
+    void ApplyPositions(const TArray<FLiveCoreDeploymentPose>& Positions)
+    {
+        FinalGeometryHash.Reset();
+        for (auto& Pose : PlacedPoses)
+        {
+            const auto* End = Positions.FindByPredicate(
+                [&](const auto& Sent) { return FMissionKey::Matches(Sent.ModelId, Pose.ModelId); });
+            if (End)
+            {
+                Pose.PositionInches = End->PositionInches;
+                Pose.FacingDegrees = End->FacingDegrees;
+            }
+        }
+    }
     bool IsPath() const
     {
         return AfterDeployment == EAfterDeployment496::Movement &&
@@ -19895,6 +19918,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
             const bool bNormal = Exact(Issued.Id, Normal);
             if (bNormal && (bReserve || !Exact(Action, Normal) || Data->Values.Num() != 3 ||
                 !IsString(Data, TEXT("movement_mode"), TEXT("normal")))) { return false; }
+            Setup.bNormalListed |= bNormal;
             Issued.bAvailable = bNormal || Exact(Action, Stationary);
             if (Exact(Action, Stationary) && (Data->Values.Num() != (bReserve ? 6 : 5) ||
                 !MatchesInteger(Data, TEXT("movement_inches"), 0) ||
@@ -23060,10 +23084,27 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     return true;
 }
 
-static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
+    const FLiveCoreSetup496* ObservedPath = nullptr)
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
+    // An action seen on another device can advance before Refresh. If
+    // this viewer saw the cited action, bind the same unit and mode just
+    // as we do for our own receipt. Unseen actions need no local history.
+    if (Next.IsPath() && !Next.PathSource.IsEmpty() && Exact(Next.Viewer, Earlier.Viewer))
+    {
+        if (Exact(Next.PathSource, Earlier.Request) &&
+            (!Exact(Earlier.DrawDecision, Opening495::MovementAction) ||
+                !Exact(Next.MovementActor, Earlier.MovementActor) ||
+                (!Earlier.MovementUnit.IsEmpty() && !Exact(Next.MovementUnit, Earlier.MovementUnit)) ||
+                (!Earlier.Digest.IsEmpty() && !Earlier.bNormalListed))) { return false; }
+        if (Earlier.IsPath() && !Earlier.PathResult.IsEmpty() &&
+            (Exact(Next.PathSource, Earlier.PathSource) || Exact(Next.PathResult, Earlier.PathResult)) &&
+            (!Exact(Next.PathSource, Earlier.PathSource) || !Exact(Next.PathResult, Earlier.PathResult) ||
+                !Exact(Next.MovementActor, Earlier.MovementActor) || !Exact(Next.MovementUnit, Earlier.MovementUnit)))
+        { return false; }
+    }
     // A direct reopen on a correction has no local command history. The
     // paired header still identifies the spent proposal, never its source.
     if (!Earlier.RejectedPath.IsEmpty() && Exact(Next.Viewer, Earlier.Viewer) &&
@@ -23093,23 +23134,29 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         (Earlier.AfterDeployment >= EAfterDeployment496::Battle && Earlier.AfterDeployment < EAfterDeployment496::Movement &&
             Next.ConflictsWithMissions(TEXT("tactical"))) ||
         !FollowsBattleDecision(Next, Earlier) || !SameHand(Next, Earlier) ||
-        (!Earlier.FinalGeometryHash.IsEmpty() && !Exact(Next.FinalGeometryHash, Earlier.FinalGeometryHash)) ||
         (!Earlier.BattlefieldId.IsEmpty() && !Exact(Next.BattlefieldId, Earlier.BattlefieldId)) ||
         (!Earlier.DeploymentBoard.IsEmpty() && !Exact(Next.DeploymentBoard, Earlier.DeploymentBoard))) { return false; }
     for (const FString& Unit : Earlier.PlacedAlpha)
     {
         if (!Next.PlacedAlpha.Contains(Unit)) { return false; }
     }
+    bool bObservedChange = false;
     if (!Earlier.PlacedPoses.IsEmpty())
     {
         if (Next.PlacedPoses.Num() < Earlier.PlacedPoses.Num()) { return false; }
         for (const auto& Sent : Earlier.PlacedPoses)
         {
             const auto* Pose = Next.PlacedPoses.FindByPredicate([&](const auto& Row) { return Exact(Row.ModelId, Sent.ModelId); });
-            if (!Pose || Pose->FacingDegrees != Sent.FacingDegrees ||
-                !Pose->PositionInches.Equals(Sent.PositionInches, 1.e-9)) { return false; }
+            if (!Pose) { return false; }
+            if (Pose->FacingDegrees != Sent.FacingDegrees || !Pose->PositionInches.Equals(Sent.PositionInches, 1.e-9))
+            {
+                if (!ObservedPath || !ObservedPath->PathIncludes(Sent.ModelId)) { return false; }
+                bObservedChange = true;
+            }
         }
     }
+    if (!Earlier.FinalGeometryHash.IsEmpty() &&
+        bObservedChange == Exact(Next.FinalGeometryHash, Earlier.FinalGeometryHash)) { return false; }
     // A can finish several placements while B is away. An observed selection
     // must have been placed before advancing. Metadata has no board, so a
     // placement linked to that selection is still the same turn.
@@ -30700,21 +30747,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     {
                         // Only the bound movers may change. The new geometry
                         // hash comes from the full view. A 422 keeps all starts.
-                        auto UpdatePositions = [&](FLiveCoreSetup496& View)
-                        {
-                            View.FinalGeometryHash.Reset();
-                            for (auto& Pose : View.PlacedPoses)
-                            {
-                                const auto* End = Retained.ScoutPoses.FindByPredicate(
-                                    [&](const auto& Sent) { return Exact(Sent.ModelId, Pose.ModelId); });
-                                if (End)
-                                {
-                                    Pose.PositionInches = End->PositionInches;
-                                    Pose.FacingDegrees = End->FacingDegrees;
-                                }
-                            }
-                        };
-                        UpdatePositions(*Accepted);
+                        Accepted->ApplyPositions(Retained.ScoutPoses);
                         // A waiting player's older projection may still be
                         // cached. Advance only positions already public there.
                         // Never transfer path drafts, aliases or revisions.
@@ -30723,7 +30756,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                             if (Exact(Entry.Key, ExpectedViewerPlayerId)) { continue; }
                             auto Observer = MakeShared<FLiveCoreSetup496>(*Entry.Value);
                             PreviousSetupCheckpoints.AddUnique({Observer->Cursor, Observer->Hash});
-                            UpdatePositions(*Observer);
+                            Observer->ApplyPositions(Retained.ScoutPoses);
                             Entry.Value = Observer;
                         }
                         auto& Retired = AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId);
@@ -30862,9 +30895,25 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             FollowsInterruptedSetup(*Fresh) &&
             (!PendingSetup || LiveCoreProtocol::Setup496::PairedRead(
             *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
+        // A second client can finish a witnessed path while this one is
+        // waiting. Only a paired authenticated advance past that prompt
+        // allows those public movers to change. A local receipt still
+        // requires the exact reviewed endpoints, even after a read error.
+        const FLiveCoreSetup496* ObservedPath = nullptr;
+        if (bVerified && PendingSetup && Fresh->AfterDeployment >= EAfterDeployment496::Movement && !Fresh->IsPath())
+        {
+            for (const auto& Known : SetupViews)
+            {
+                const auto& Prior = *Known.Value;
+                if (Prior.IsPath() && !Prior.Digest.IsEmpty() && !RetiredSetupCheckpoint(Prior) &&
+                    Exact(Prior.MovementActor, Fresh->MovementActor) &&
+                    (!Exact(Prior.Viewer, Fresh->Viewer) || Fresh->Revision > Prior.Revision))
+                { ObservedPath = &Prior; break; }
+            }
+        }
         for (const auto& Prior : SetupViews)
         {
-            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value) ||
+            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value, ObservedPath) ||
                 (PendingSetup && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
                     !LiveCoreProtocol::Setup496::DistinctCheckpoint(*PendingSetup, *Prior.Value)))
             { bVerified = false; break; }
@@ -31153,6 +31202,13 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup,
             InterruptedSetup.FindRef(ExpectedViewerPlayerId)})
         {
+            if (Earlier && Earlier->IsPath() && !Earlier->PathSource.IsEmpty() &&
+                !Exact(Earlier->PathSource, Candidate.Setup496->PathSource))
+            {
+                auto& Retired = AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId);
+                Retired.Add(Earlier->PathSource);
+                if (!Earlier->PathResult.IsEmpty()) { Retired.Add(Earlier->PathResult); }
+            }
             if (Earlier && !Earlier->RejectedPath.IsEmpty())
             { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->RejectedPath); }
             if (Earlier && Earlier->Revision != Candidate.Setup496->Revision)
@@ -31179,9 +31235,21 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         // cards and balances. Never compare viewer-local request IDs or
         // revision numbers across the handoff.
         const auto& Published = *Candidate.Setup496;
-        for (const auto& View : SetupViews)
+        for (auto& View : SetupViews)
         {
             const auto& Old = View.Value;
+            if (!Exact(View.Key, ExpectedViewerPlayerId) && Old &&
+                Published.AfterDeployment >= EAfterDeployment496::Movement &&
+                !Old->FinalGeometryHash.IsEmpty() && !Exact(Old->FinalGeometryHash, Published.FinalGeometryHash))
+            {
+                // Follows already checked each changed model against the
+                // witnessed path. Retire the old board for the next handoff.
+                PreviousSetupCheckpoints.AddUnique({Old->Cursor, Old->Hash});
+                auto Observer = MakeShared<FLiveCoreSetup496>(*Old);
+                Observer->ApplyPositions(Published.PlacedPoses);
+                Observer->FinalGeometryHash = Published.FinalGeometryHash;
+                View.Value = Observer;
+            }
             if (!Exact(View.Key, ExpectedViewerPlayerId) && Old && !Old->Digest.IsEmpty() &&
                 Old->AfterDeployment == Published.AfterDeployment &&
                 (Old->AfterDeployment == EAfterDeployment496::Movement ?

@@ -13918,6 +13918,73 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
     }
     Client->Shutdown();
 
+    // A separate client sees the same public board, but never submits or
+    // receives the actor's endpoints. Verify only the issued unit changed.
+    auto Seen = After;
+    Seen.bB = true;
+    Seen.Revision = Waiting.Revision + 8;
+    const auto Other = MakeShared<FLiveCoreSession>(Launch);
+    const auto& Observer = Other->GetState();
+    Reads.Reset();
+    Access::HoldRequests(Other.Get(), Reads);
+    Other->OpenExistingSession(Endpoint, Control.Id, Waiting.Viewer());
+    const auto AdvanceObserver = [&](const FString& Body)
+    {
+        Other->Refresh();
+        return Access::Respond(Other.Get(), 200, Delivery(Control, Seen)) &&
+            Access::Respond(Other.Get(), 200, Body) && NoActions(Observer);
+    };
+    const auto VisibleBoard = Setup(Control, Seen);
+    if (!Check(TEXT("waiting viewer opens a public path without commands"),
+        Access::Respond(Other.Get(), 200, Delivery(Control, Waiting)) &&
+        Access::Respond(Other.Get(), 200, PathView496(Waiting)) && Observer.Error.IsEmpty() && NoActions(Observer)) ||
+        !Check(TEXT("an external move cannot shift a bystander"),
+            AdvanceObserver(WithMovedScouts(VisibleBoard, 25, TEXT("army-beta:scout-redeploy-unit:1"))) &&
+            !Observer.Error.IsEmpty() && Other->CanRefresh()) ||
+        !Check(TEXT("waiting viewer refreshes a completed external move"),
+            AdvanceObserver(WithMovedScouts(VisibleBoard, 25)) && Observer.Error.IsEmpty() &&
+            Observer.Models.Num() == 10 && Observer.Models.ContainsByPredicate([](const auto& Model)
+                { return Model.PlacedUnitId == MoveScouts && Model.PositionInches.X == 6 && Model.FacingDegrees == 25; })) ||
+        !Check(TEXT("a stale board cannot undo the move at the same revision"),
+            AdvanceObserver(VisibleBoard) && !Observer.Error.IsEmpty() &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }))) { return false; }
+    Other->Shutdown();
+
+    // Two units are actually deployed. A valid path for the other unit
+    // must not reuse the action the viewer saw on the Scout squad.
+    auto Witnessed = Action;
+    Witnessed.Step = ESetupView::DeepOnly;
+    Witnessed.Board = FPlacedAlpha496{{MoveVehicle, MoveScouts}};
+    auto Proposed = Witnessed;
+    Proposed.Next = EAfterPlacement496::FixedPath;
+    Proposed.Revision += 5;
+    const auto OnDevice = MakeShared<FLiveCoreSession>(Launch);
+    const auto& OnScreen = OnDevice->GetState();
+    Reads.Reset();
+    Access::HoldRequests(OnDevice.Get(), Reads);
+    OnDevice->OpenExistingSession(Endpoint, Control.Id, Witnessed.Viewer());
+    if (!Check(TEXT("a witnessed action is scoped to its selected unit"),
+        Access::Respond(OnDevice.Get(), 200, Delivery(Control, Witnessed)) &&
+        Access::Respond(OnDevice.Get(), 200, Setup(Control, Witnessed)) && OnScreen.HasAvailableOption(NormalId)))
+    { return false; }
+    const auto ReadPath = [&](const FString& Body)
+    {
+        OnDevice->Refresh();
+        return Access::Respond(OnDevice.Get(), 200, Delivery(Control, Proposed)) &&
+            Access::Respond(OnDevice.Get(), 200, Body);
+    };
+    const auto OtherUnit = WithNormalPath(Control, Setup(Control, Proposed), Action.Viewer(), MoveVehicle,
+        Proposed.Alias(), Witnessed.Alias(), false).Replace(
+            TEXT(R"("selected_or_acting_entity_ids":["army-alpha:scout-redeploy-unit"])"),
+            TEXT(R"("selected_or_acting_entity_ids":["army-alpha:strategic-reserve-unit"])"));
+    if (!Check(TEXT("refresh rejects a different mover citing the witnessed action"),
+        ReadPath(OtherUnit) && !OnScreen.Error.IsEmpty() && NoActions(OnScreen)) ||
+        !Check(TEXT("the issued unit can enter the editor after an external selection"),
+            ReadPath(PathView496(Proposed)) && OnScreen.Error.IsEmpty() && OnScreen.Deployment &&
+            OnScreen.Deployment->UnitId == MoveScouts &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }))) { return false; }
+    OnDevice->Shutdown();
+
     // Opening directly at a path has no finite action or prior local
     // journal to retire the source action or the rejected proposal.
     for (bool bCorrection : {false, true})
