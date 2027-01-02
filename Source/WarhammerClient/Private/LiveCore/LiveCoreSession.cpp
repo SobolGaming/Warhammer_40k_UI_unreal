@@ -23911,10 +23911,18 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     if (!Next.ShotSource.IsEmpty())
     {
         const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
-        if (Earlier.ReplayedShooter && bSameViewer && Next.Revision == Earlier.Revision &&
-            (Exact(Next.ShotSource, Earlier.ReplayedShooter->Source) ||
-                (Next.BattleRound == Earlier.LastConfirmed.Round && Exact(Next.MovementUnit, Earlier.ReplayedShooter->Unit))) &&
-            !ContinuesShot(Next, Earlier)) { return false; }
+        // The first read after a selection can overtake the type receipt.
+        // Bind the same shooter even if neither source alias matches.
+        const bool bSameShooter = bSameViewer && Next.IsDeclaration() &&
+            Exact(Next.MovementActor, Earlier.MovementActor) &&
+            (Earlier.ReplayedShooter
+                ? Next.BattleRound == Earlier.LastConfirmed.Round &&
+                    Exact(Next.MovementUnit, Earlier.ReplayedShooter->Unit)
+                : Exact(Earlier.DrawDecision, Opening495::ShootType) && !Earlier.ShotSource.IsEmpty() &&
+                    !bOtherRound && Exact(Next.MovementUnit, Earlier.MovementUnit));
+        const bool bSameSource = Earlier.ReplayedShooter
+            ? Exact(Next.ShotSource, Earlier.ReplayedShooter->Source)
+            : Exact(Next.ShotSource, Earlier.ShotSource);
         if (Exact(Next.ShotSource, Earlier.Selection) || Exact(Next.ShotSource, Earlier.PathSource) ||
             Exact(Next.ShotSource, Earlier.RejectedPath) ||
             (!Next.ShotResult.IsEmpty() && Exact(Next.ShotResult, Earlier.PathResult))) { return false; }
@@ -23923,9 +23931,9 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
                 !Exact(Next.MovementActor, Earlier.MovementActor) ||
                 (!Earlier.Digest.IsEmpty() && !Earlier.PublicMovementUnits.ContainsByPredicate(
                     [&](const FString& Unit) { return Exact(Unit, Next.MovementUnit); })))) { return false; }
-        if ((!bSameViewer || Next.Revision != Earlier.Revision) && !ContinuesShot(Next, Earlier) &&
-            (Exact(Next.ShotSource, Earlier.ShotSource) ||
-                (!Next.ShotResult.IsEmpty() && Exact(Next.ShotResult, Earlier.ShotResult)))) { return false; }
+        if ((Earlier.ReplayedShooter || !bSameViewer || Next.Revision != Earlier.Revision) &&
+            (bSameShooter || bSameSource || (!Next.ShotResult.IsEmpty() && Exact(Next.ShotResult, Earlier.ShotResult))) &&
+            !ContinuesShot(Next, Earlier)) { return false; }
     }
     // An action seen on another device can advance before Refresh. If
     // this viewer saw the cited action, bind the same unit and mode just

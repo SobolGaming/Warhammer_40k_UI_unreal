@@ -18467,9 +18467,11 @@ static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& C
     // before the original unit command is recovered from the journal.
     const auto OpeningHeader = Delivery(Control, Shooting);
     const auto OpeningBody = Board(Shooting);
-    const auto Replay = [&](const FSetupSnapshot& Observed, int32 Balance, const FString& Invalid, const FString& Valid)
+    const auto Replay = [&](const FSetupSnapshot& Observed, int32 Balance, const FString& Invalid, const FString& Valid,
+        bool bSawType = false)
     {
-        const auto Case = FString::Printf(TEXT("Declaration replay / R%d / "), Observed.Round);
+        const auto Case = FString::Printf(TEXT("Declaration replay / R%d / %s header / "), Observed.Round,
+            bSawType ? TEXT("type") : TEXT("declaration"));
         TArray<FOpenRequestAttempt> Reads;
         auto Lost = MakeShared<FLiveCoreSession>(Launch);
         Access::HoldRequests(Lost.Get(), Reads);
@@ -18491,7 +18493,8 @@ static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& C
             Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Shooting.Revision,
                 Shooting.Alias(), MoveScouts), ESearchCase::CaseSensitive) &&
             Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && NoActions(Recovered) &&
-            Reconcile(Lost.Get(), Reads, false, Latest, true) && Access::UsesPlayerACredential(Lost.Get()) &&
+            Reconcile(Lost.Get(), Reads, false, bSawType ? Delivery(Control, Type) : Latest, true) &&
+            Access::UsesPlayerACredential(Lost.Get()) &&
             Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
         const auto Journal = Delivery(Control, Type, EReply::Accepted, Command.CommandId, Shooting.Cursor());
         if (!Test.TestTrue(Case + TEXT("reject the wrong selection source at the newer checkpoint"),
@@ -18508,7 +18511,7 @@ static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& C
             Recovered.AcceptedActionCount == 1 && Access::PendingBody(Lost.Get()).IsEmpty() &&
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
     };
-    if (!Replay(Actor, 3, WrongSource, Body)) { return false; }
+    if (!Replay(Actor, 3, WrongSource, Body) || !Replay(Actor, 3, WrongSource, Body, true)) { return false; }
 
     // Same models and unit, but both selection aliases belong to a fresh turn.
     // Alter only the request ID to check that the old source cannot be reused.
