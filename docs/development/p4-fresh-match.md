@@ -1,5 +1,7 @@
 # Play from a fresh game to the first Normal Move on Core 49.3.0
 
+> Historical 49.3.0 instructions. Use the original client revision to reproduce these results. The [current test inventory](../plans/unreal-migration-plan.md#retirement-of-unreachable-493-tests) excludes this route.
+
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
 ## Verified Windows copy

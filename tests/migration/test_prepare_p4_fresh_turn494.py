@@ -14,12 +14,13 @@ from unittest.mock import patch
 
 here = Path(__file__).resolve().parent
 check = SimpleNamespace(**runpy.run_path(str(here / "prepare_p4_fresh_turn494.py")))
-fresh = SimpleNamespace(**runpy.run_path(str(here / "test_prepare_p4_fresh_match.py")))
+fresh = SimpleNamespace(**runpy.run_path(str(here / "fresh_match_fixture.py")))
 skip = SimpleNamespace(**runpy.run_path(str(here / "test_prepare_p5_skip494.py")))
 A, B = PLAYERS = fresh.PLAYERS
 GAME, SESSION, SUBMIT = fresh.GAME, fresh.SESSION, fresh.SUBMIT
 SCOUT, DEEP, STRATEGIC = fresh.SCOUT, fresh.DEEP, fresh.STRATEGIC
-UNITS = {**fresh.UNITS, **{SCOUT[p]: skip.ow.SCOUTS[p] for p in PLAYERS}}
+UNITS = {SCOUT[p]: skip.ow.SCOUTS[p] for p in PLAYERS}
+UNITS.update({unit: [f"{unit}-model-{i}" for i in range(n)] for unit, n in ((DEEP, 3), (STRATEGIC, 1))})
 TURN = dict(game_id=GAME, active_player_id=A, battle_round=1)
 MOVE = dict(TURN, phase="movement")
 CONTEXT = dict(MOVE, source_rule_id="gw-11e-core-rules:movement-phase:move-units-step")
@@ -108,13 +109,83 @@ def movement(viewer):
     return events
 
 
+def models(viewer, after):
+    rows = {}
+    for unit, ids in UNITS.items():
+        actor = B if unit == SCOUT[B] else A
+        reserve = check.fresh.RESERVES.get(unit) if after else None
+        for model, (x, y, f) in zip(ids, points(actor, moved=after)):
+            projected = dict(position=dict(x_inches=x, y_inches=y, z_inches=0), facing_degrees=f)
+            state = ("reserves" if reserve else "placed") if after else "undeployed"
+            rows[model] = dict(model_instance_id=model, owner_player_id=actor, entity_kind="model",
+                               rules_unit_instance_id=unit if after or actor == viewer else None,
+                               unit_instance_id=unit, state=state,
+                               state_context=dict(reserve_kind=reserve, transport_unit_instance_id=None),
+                               pose=projected if state == "placed" else None)
+    return rows
+
+
+def setup(viewer):
+    events = []
+
+    def add(kind, body):
+        events.append(dict(event_type=kind, payload=deepcopy(body)))
+
+    def request(actor, kind, choices, payload=None):
+        return dict(actor_id=actor, decision_type=kind, request_id=f"request-{viewer}-{len(events)}",
+                    options=[dict(option_id=c, payload={}) for c in choices], payload=payload or {})
+
+    def record(issued, payload=None):
+        identity = {k: issued[k] for k in ("request_id", "actor_id", "decision_type")}
+        answer = dict(identity, result_id="result-" + issued["request_id"],
+                      selected_option_id=issued["options"][0]["option_id"], payload=payload or {})
+        item = dict(request=issued, result=answer, record_id="record-" + issued["request_id"])
+        add("decision_recorded", item)
+        return item
+
+    def choose(actor, kind, choice):
+        issued = request(actor, kind, [choice])
+        add("decision_requested", issued)
+        record(issued)
+
+    first = request(viewer, "select_secondary_missions", [fresh.FIXED], dict(secret=True))
+    initial = first
+    if viewer == B:
+        initial = dict(actor_id=None, decision_type="hidden_decision", request_id="hidden-request",
+                       payload=dict(hidden=True, secret=True), options=[])
+        add("decision_requested", first)
+    record(first)
+    add("secondary_missions_revealed", dict(game_id=GAME, choices=fresh.CHOICES))
+    if viewer == A:
+        choose(A, "select_reserve_declaration", "declare_strategic_reserves:" + STRATEGIC)
+        choose(A, "select_reserve_declaration", "declare_deep_strike:" + DEEP)
+    add("battle_formations_revealed", dict(game_id=GAME, reserve_states=fresh.RESERVES))
+    for actor in (B, A):
+        unit = SCOUT[actor]
+        choose(actor, "select_deployment_unit", "deploy:" + unit)
+        req = request(actor, "submit_deployment_placement", [SUBMIT])
+        req["payload"]["proposal_request"] = dict(game_id=GAME, request_id=req["request_id"], player_id=actor,
+                                                   unit_instance_id=unit, model_instance_ids=UNITS[unit])
+        add("decision_requested", req)
+        places = [dict(model_instance_id=model, pose=fresh.pose(point), player_id=actor,
+                       army_id=check.fresh.ARMY[actor], unit_instance_id=unit)
+                  for model, point in zip(UNITS[unit], points(actor))]
+        payload = dict(proposal_request_id=req["request_id"], proposal_kind="deployment_placement",
+                       model_placements=places)
+        placed = record(req, payload)
+        add("deployment_unit_placed", dict(game_id=GAME, player_id=actor, unit_instance_id=unit,
+                                          source_decision_record_id=placed["record_id"],
+                                          resolution=dict(proposal=payload, is_valid=True)))
+        add("battlefield_models_placed", dict(game_id=GAME))
+    for actor in PLAYERS:
+        choose(actor, "select_redeploy_unit", "complete_redeploys")
+    for actor in PLAYERS:
+        choose(actor, "select_prebattle_action", "complete_prebattle_actions")
+    return initial, events
+
+
 def fixture(viewer):
-    # Reuse the two-view setup fixture with the new positions and the no-combat
-    # turn transition. Only this synthetic history is assigned new event IDs.
-    with patch.dict(fresh.fixture.__globals__, UNITS=UNITS, points=points):
-        data = fresh.fixture(viewer)
-    events = data.events
-    del events[next(i for i, e in enumerate(events) if e["event_type"] == "command_points_gained"):]
+    initial, events = setup(viewer)
     identities = {p: dict(game_id=GAME, player_id=p, unit_instance_id=SCOUT[p], placement_kind="deployment",
                           setup_step="deploy_armies", proposal_kind="deployment_placement") for p in PLAYERS}
     selections = {}
@@ -146,22 +217,26 @@ def fixture(viewer):
                           ("reaction_window_opened", opened), ("decision_requested", offer)):
         events.append(dict(event_type=kind, payload=deepcopy(payload)))
     events.extend(decline + shooting)
-    start = data.delta["from_revision"]
+    start = 9 if viewer == A else 8
     for idx, e in enumerate(events, start + 1):
         e.update(event_id=f"{viewer}-event-{idx}", sequence_number=idx)
-    after = views[-1]
+    final = views[-1]
     revision = start + len(events)
-    for meta, envelope in (data.before, data.after):
-        meta.update(server_contract_version="49.4.0", engine_build_id=check.ow.BUILD)
-        envelope["projection"].update(public_stratagem_use_records=[], public_victory_point_ledgers=[
-            dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS])
-    data.view.update(active_player_id=B, public_command_point_ledgers=after["public_command_point_ledgers"],
-                     model_display_by_id=after["model_display_by_id"], pending_decision=after["pending_decision"])
-    data.after[0]["lifecycle_status"].update(actor_id=B, pending_request_id=after["pending_decision"]["request_id"])
-    for part in data.after:
-        part.update(session_revision=revision, event_cursor=f"cursor-{viewer}-{revision}")
-    data.delta.update(to_revision=revision, next_cursor=data.after[0]["event_cursor"])
-    return data
+    before = fresh.snapshot(viewer, initial, start, False, check.ow.BUILD)
+    after = fresh.snapshot(viewer, final["pending_decision"], revision, True, check.ow.BUILD)
+    for moved, (_, envelope) in ((False, before), (True, after)):
+        board = dict(authoritative=dict(models_by_id=models(viewer, moved)))
+        envelope["projection"].update(battlefield_view=board, public_stratagem_use_records=[],
+                                      public_victory_point_ledgers=[
+                                          dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS])
+    after[1]["projection"].update(active_player_id=B, public_command_point_ledgers=final["public_command_point_ledgers"],
+                                  model_display_by_id=final["model_display_by_id"])
+    delta = dict(schema_version="event-delta-v6-viewer-identities", session_id=SESSION, game_id=GAME,
+                 visibility_role="player", supplied_cursor=before[0]["event_cursor"], next_cursor=after[0]["event_cursor"],
+                 from_revision=start, to_revision=revision, events=events,
+                 projection_state_hash=after[0]["projection_state_hash"], has_more=False, resync_required=False,
+                 resync_reason=None)
+    return SimpleNamespace(before=before, after=after, delta=delta, events=events, view=after[1]["projection"])
 
 
 def payloads(data, kind):
@@ -320,6 +395,16 @@ class FreshTurnTests(unittest.TestCase):
         self.http.assert_not_called()
 
     def test_preparation_requires_fresh_game_and_redacted_b(self):
+        for viewer, data in self.players.items():
+            rows = data.before[1]["projection"]["battlefield_view"]["authoritative"]["models_by_id"]
+            for owner in PLAYERS:
+                unit = SCOUT[owner]
+                wrong = None if owner == viewer else unit
+                with (self.subTest(viewer=viewer, owner=owner),
+                      patch.dict(rows[UNITS[unit][0]], rules_unit_instance_id=wrong),
+                      self.assertRaisesRegex(SystemExit, "model identity")):
+                    self.observe("--prepare")
+                self.assertFalse(self.path.exists())
         view = self.b.before[1]["projection"]
         for target, key, value in (
             (self.a.before[0], "server_contract_version", "49.3.0"),
@@ -342,6 +427,7 @@ class FreshTurnTests(unittest.TestCase):
             (self.a.after[0], "server_contract_version", "49.3.0"),
             (self.b.after[0]["visibility"], "player_id", A),
             (self.b.after[1], "session_revision", self.a.after[0]["session_revision"]),
+            (rows[UNITS[SCOUT[A]][0]], "rules_unit_instance_id", None),
             (rows[UNITS[SCOUT[B]][0]]["pose"], "facing_degrees", 0),
             (rows[UNITS[SCOUT[A]][4]]["pose"]["position"], "y_inches", 44.8),
             (rows[UNITS[DEEP][1]]["state_context"], "reserve_kind", "strategic_reserves"),

@@ -14,11 +14,15 @@ here = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("prepare_p5_co494", here / "prepare_p5_co494.py")
 co = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(co)
-old = SimpleNamespace(**runpy.run_path(str(here / "test_prepare_p5_counteroffensive.py")))
 returned = SimpleNamespace(**runpy.run_path(str(here / "test_prepare_p5_return_fight.py")))
 A, B = co.PLAYERS
 GAME = "p5co494-" + "1" * 32
 SESSION = "session-" + GAME
+models, units = returned.models, returned.units
+TRIGGER = "just_after_enemy_unit_has_fought"
+TYPE = "submit_stratagem_target_proposal"
+SUBMIT = "submit_parameterized_payload"
+KIND = "stratagem_target_binding"
 SCHEMA = "decision-request-view-v6-viewer-identities"
 SUBMISSION = "proposal-payload.schema.json#/$defs/stratagem_target_submission"
 DECLINE = "decline_stratagem_window"
@@ -26,23 +30,84 @@ EVENTS = ["decision_recorded", "stratagem_window_declined", "reaction_window_res
           "reaction_parent_resumed", "decision_requested", "fight_activation_selection_requested"]
 
 
+def opening_offer(viewer):
+    # History references differ by viewer. Players and units are common.
+    actor = dict(returned.activation(B), request_id="activate-" + viewer, result_id="selected-" + viewer)
+    turn = dict(game_id=GAME, phase="fight", active_player_id=B, battle_round=1)
+    id_ = "proposal-" + viewer
+    window = "window-" + viewer
+    fought = "fought-" + viewer
+    trigger = dict(fought_unit_instance_id=units[B], fought_selection=actor, trigger_event_id=fought,
+                   eligible_unit_instance_ids=[units[A]])
+    descriptor = dict(descriptor_id="core-counteroffensive-after-enemy-fought", source_rule_id="core:counteroffensive",
+                      phase="fight", source_step="fight", trigger_kind=TRIGGER, metadata=trigger)
+    timing = dict(turn, window_id=window, descriptor=descriptor, trigger_event_id=fought)
+    reaction = dict(timing_window=timing, eligible_player_ids=[A], blocks_parent=True)
+    context = dict(turn, player_id=A, trigger_kind=TRIGGER, timing_window_id=window, trigger_payload=trigger)
+    target = dict(target_kind="friendly_unit", target_policy_id="counteroffensive_unit", enumerable=False,
+                  required_keywords=[], required_keywords_any=[], required_faction_keywords=[],
+                  excluded_keywords=[], excluded_faction_keywords=[])
+    definition = dict(stratagem_id="counteroffensive", name="Counteroffensive", command_point_cost=2,
+                      category="strategic_ploy", source_id="gw-11e-core-stratagems:core:counteroffensive",
+                      handler_id="core:counteroffensive", eligible_roll_types=[], target_spec=target,
+                      timing=dict(trigger_kind=TRIGGER, phase="fight", timing_window_id=None),
+                      restriction_policy=dict(same_stratagem_per_phase=True), effect_payload=dict(requires_opponent_turn=True))
+    catalog = dict(record_id="record-" + viewer, disabled=False, availability_kind="core",
+                   detachment_id=None, definition=definition)
+    proposal = dict(request_id=id_, actor_id=A, decision_type=TYPE, proposal_kind=KIND, context=context,
+                    catalog_record=catalog, target_binding=None, effect_selection=None)
+    handler = dict(proposal_request=proposal, declinable=True)
+    payload = dict(handler, handler_payload=deepcopy(handler), reaction_window=deepcopy(reaction), interrupts_parent=True,
+                   parent=dict(phase="fight", step="fight"))
+    option = dict(option_id=SUBMIT, label="Submit Parameterized Payload", payload=dict(submission_kind="parameterized"))
+    constraints = dict(candidate_option_ids=[SUBMIT], entity_kinds=["target"], minimum_selections=1, maximum_selections=1,
+                       submission_schema_ref="parameterized-submission.schema.json",
+                       proposal_schema_ref=SUBMISSION)
+    variant = dict(variant_id=KIND, interaction_kind="entity_selection", required_inputs=["selected_entities"],
+                   proposal_schema_ref=SUBMISSION)
+    interaction = dict(schema_version="interaction-descriptor-v2-variants", submission_variants=[variant],
+                       interaction_kind="entity_selection", submission_kind="parameterized", proposal_kind=KIND,
+                       selected_entity_ids=[], required_inputs=["selected_entities"], constraints=constraints)
+    request = dict(actor_id=A, request_id=id_, decision_type=TYPE, options=[option], payload=payload, interaction=interaction,
+                   schema_version=SCHEMA, is_parameterized=True)
+    phase = dict(game_id=GAME, phase="fight", battle_round=1, activation_selection=actor)
+    common = dict(phase, attack_sequence_id="seq")
+    rows = [
+        ("melee_attack_sequence_completed", dict(phase, phase_body_status="melee_attack_sequence_completed")),
+        ("fight_selection_completed", dict(common, has_fought=True, phase_body_status="fight_selection_completed")),
+        ("unit_has_fought", dict(common, phase_body_status="unit_fought")),
+        ("fight_activation_completed", actor),
+        ("reaction_window_opened", dict(reaction_window=reaction, parent_phase="fight", parent_step="fight", request_id=id_)),
+        ("decision_requested", returned.fields(request))]
+    return request, rows, fought
+
+
+def vehicle_view():
+    shape = dict(kind="rectangle", radius_inches=None, vertices=[], center=dict(x_inches=0, y_inches=0),
+                 rotation_degrees=0, length_inches=7.5, width_inches=5)
+    rows = {}
+    for actor, x, angle in ((A, 21.5, 0), (B, 29.25, 180)):
+        pose = dict(position=dict(x_inches=x, y_inches=57.46, z_inches=0.0), facing_degrees=angle)
+        rows[models[actor]] = dict(entity_kind="model", model_instance_id=models[actor], owner_player_id=actor,
+                                   unit_instance_id=units[actor], rules_unit_instance_id=units[actor], state="placed",
+                                   state_context=dict(reserve_kind=None, transport_unit_instance_id=None), pose=pose,
+                                   geometry=dict(support_shape=shape, measurement_shapes=[shape]))
+    displays = {models[p]: dict(model_instance_id=models[p], unit_instance_id=units[p], visible_status="visible",
+                                starting_wounds=24, wounds_remaining=24) for p in (A, B)}
+    board = dict(authoritative=dict(models_by_id=rows, objectives_by_id=deepcopy(returned.OBJECTIVES)))
+    return dict(model_display_by_id=displays, battlefield_view=board)
+
+
 def player(viewer, revision):
-    reaction, tail, fought = returned.rebind(old.opening(viewer), {old.GAME: GAME})
-    ui = reaction["interaction"]
-    ui["constraints"]["proposal_schema_ref"] = SUBMISSION
-    ui.update(schema_version="interaction-descriptor-v2-variants", submission_variants=[
-        dict(variant_id=old.KIND, interaction_kind="entity_selection", required_inputs=["selected_entities"],
-             proposal_schema_ref=SUBMISSION)])
+    reaction, tail, fought = opening_offer(viewer)
     proposal = reaction["payload"]["proposal_request"]
     ledger = [dict(player_id=p, command_points=2, transactions=[]) for p in (A, B)]
-    view = old.prior.view()
+    view = vehicle_view()
     view.update(viewer_role="player", viewer_player_id=viewer, game_id=GAME, current_battle_phase="fight",
                 current_setup_step=None, stage="battle", battle_round=1, active_player_id=B,
                 pending_decision=reaction, pending_proposal=deepcopy(proposal), projection_state_hash="a" * 64,
                 public_command_point_ledgers=ledger, public_stratagem_use_records=[], nested_interaction_requests=[])
-    view["battlefield_view"]["authoritative"].update(models_by_id=old.board(), objectives_by_id=returned.OBJECTIVES)
-    for p, left in ((A, 20), (B, 24)):
-        view["model_display_by_id"][co.models[p]].update(starting_wounds=24, wounds_remaining=left)
+    view["model_display_by_id"][models[A]]["wounds_remaining"] = 20
     # Only the final Fight records matter for this synthetic opening. The live helper plays the real Sweep.
     source = dict(actor_id=A, request_id="defense-" + viewer, decision_type="use_stratagem",
                   payload=dict(stratagem_context=dict(trigger_payload=dict(attack_sequence_id="seq"))),
@@ -54,17 +119,18 @@ def player(viewer, revision):
     opening[-4]["event_id"] = fought
     row = dict(viewer=viewer, revision=revision - len(opening), cursor="defense-" + viewer,
                request=source["request_id"], decision=co.digest(source), ledgers=co.digest({p["player_id"]: p for p in ledger}),
-               models=co.digest(old.board()), objectives=co.digest(returned.OBJECTIVES))
+               models=co.digest(view["battlefield_view"]["authoritative"]["models_by_id"]),
+               objectives=co.digest(returned.OBJECTIVES))
     defense = SimpleNamespace(row=row, request=source)
     next_request, opened = returned.rebind(returned.fighter(), {returned.GAME: GAME, "activate": "next-" + viewer})
     next_request.update(schema_version=SCHEMA)
     after = dict(deepcopy(view), pending_decision=next_request, pending_proposal=None, projection_state_hash="b" * 64)
-    result = dict(actor_id=A, request_id=reaction["request_id"], decision_type=old.TYPE, result_id="declined-" + viewer,
-                  selected_option_id=old.SUBMIT, payload=dict(submission_kind=DECLINE))
+    result = dict(actor_id=A, request_id=reaction["request_id"], decision_type=TYPE, result_id="declined-" + viewer,
+                  selected_option_id=SUBMIT, payload=dict(submission_kind=DECLINE))
     record = dict(request=co.decision(reaction), result=result, record_id="record-" + viewer)
     declined = dict(game_id=GAME, phase="fight", battle_round=1, active_player_id=B, player_id=A,
-                    request_id=reaction["request_id"], decision_type=old.TYPE, result_id=result["result_id"],
-                    timing_window_id=proposal["context"]["timing_window_id"], trigger_kind=old.TRIGGER)
+                    request_id=reaction["request_id"], decision_type=TYPE, result_id=result["result_id"],
+                    timing_window_id=proposal["context"]["timing_window_id"], trigger_kind=TRIGGER)
     resolved = dict(parent_phase="fight", parent_step="fight",
                     reaction_window=reaction["payload"]["reaction_window"], decision_record=record)
     bodies = [record, declined, resolved, resolved, co.decision(next_request), opened]
@@ -163,10 +229,25 @@ class CounteroffensiveTests(unittest.TestCase):
         request = view["pending_decision"]
         payload = request["payload"]
         ui = request["interaction"]
+        proposal = view["pending_proposal"]
+        definition = proposal["catalog_record"]["definition"]
+        # Check the catalog directly so mismatched copies cannot mask a malformed definition.
+        for obj, key, bad in (
+                (definition, "command_point_cost", 2.0),
+                (definition, "handler_id", "other"),
+                (definition["target_spec"], "target_kind", "enemy_unit")):
+            with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(SystemExit):
+                co.check_definition(proposal["catalog_record"])
         old_ref = "proposal-payload.schema.json#/$defs/stratagem_target_binding"
         for obj, key, bad in (
                 (request, "actor_id", B),
+                (payload, "declinable", False),
                 (payload["handler_payload"], "declinable", False),
+                (payload["parent"], "resume_token", "private"),
+                (proposal, "target_binding", {"target_player_id": A}),
+                (proposal["context"], "timing_window_id", "stale"),
+                (proposal["context"]["trigger_payload"], "eligible_unit_instance_ids", [units[B]]),
+                (ui["constraints"], "minimum_selections", True),
                 (payload["parent"], "step", "consolidate"),
                 (payload["reaction_window"], "eligible_player_ids", [B]),
                 (ui["submission_variants"][0], "proposal_schema_ref", old_ref),
