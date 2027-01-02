@@ -13973,10 +13973,13 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         return Access::Respond(OnDevice.Get(), 200, Delivery(Control, Proposed)) &&
             Access::Respond(OnDevice.Get(), 200, Body);
     };
-    const auto OtherUnit = WithNormalPath(Control, Setup(Control, Proposed), Action.Viewer(), MoveVehicle,
-        Proposed.Alias(), Witnessed.Alias(), false).Replace(
-            TEXT(R"("selected_or_acting_entity_ids":["army-alpha:scout-redeploy-unit"])"),
-            TEXT(R"("selected_or_acting_entity_ids":["army-alpha:strategic-reserve-unit"])"));
+    TSharedPtr<FJsonObject> VehicleProposal;
+    if (!Wire::ParseObject(WithNormalPath(Control, Setup(Control, Proposed), Action.Viewer(), MoveVehicle,
+        Proposed.Alias(), Witnessed.Alias(), false), VehicleProposal, Error)) { return false; }
+    VehicleProposal->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"))->
+        GetObjectField(TEXT("interaction"))->SetArrayField(TEXT("selected_or_acting_entity_ids"),
+            { MakeShared<FJsonValueString>(MoveVehicle) });
+    const auto OtherUnit = DrawJson(VehicleProposal);
     if (!Check(TEXT("refresh rejects a different mover citing the witnessed action"),
         ReadPath(OtherUnit) && !OnScreen.Error.IsEmpty() && NoActions(OnScreen)) ||
         !Check(TEXT("the issued unit can enter the editor after an external selection"),
