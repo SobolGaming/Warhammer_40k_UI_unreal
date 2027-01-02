@@ -118,14 +118,13 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
     return BuildHand(Test, Root, GameId, 2);
 }
 
-static bool ReadView(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer,
-    ECoreProfile Profile = ECoreProfile::Core494)
+static bool ReadView(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer)
 {
     FString Text, Error;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     return FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Text)) &&
-        LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile);
+        LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494);
 }
 }
 
@@ -175,18 +174,6 @@ bool FLiveCoreNewOrdersTest::RunTest(const FString& Parameters)
         return true;
     };
     if (!CheckOrder(false)) { return false; }
-    FLiveCoreState Legacy;
-    if (!TestTrue(TEXT("49.3 preserves all ordinary actions"),
-        ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) && !Legacy.NewOrders &&
-        Legacy.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && Legacy.Options.Num() == 3 &&
-        Legacy.TacticalCards.IsEmpty())) { return false; }
-    for (int32 Index = 0; Index < Options.Num(); ++Index)
-    {
-        const auto Row = Options[Index]->AsObject();
-        TestTrue(TEXT("49.3 action stays available"), Legacy.Options[Index].bAvailable);
-        TestEqualSensitive(TEXT("49.3 ID"), Legacy.Options[Index].Id, Row->GetStringField(TEXT("option_id")));
-        TestEqualSensitive(TEXT("49.3 label"), Legacy.FiniteOptionLabel(Index), Row->GetStringField(TEXT("label")));
-    }
     // A fresh request reuses the option IDs. Move the decline to the end.
     // Reverse the paid choices too, leaving the hand in its original order.
     Root->SetNumberField(TEXT("session_revision"), 90);

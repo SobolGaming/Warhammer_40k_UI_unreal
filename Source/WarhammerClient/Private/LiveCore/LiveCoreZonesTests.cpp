@@ -11,7 +11,7 @@ namespace LiveCoreZonesTest
 {
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
 
-// Synthetic 49.3 projection. B comes first. A's inset ring starts at its
+// Synthetic 49.4 projection. B comes first. A's inset ring starts at its
 // upper-right corner. Neither the order nor the zone IDs imply an owner.
 constexpr const TCHAR* First = TEXT(R"("one":{"entity_kind":"deployment_zone","deployment_zone_id":"one",
     "owner_player_id":"player-b","shape":{"circle_cutouts":[],"polygon_cutouts":[],
@@ -60,13 +60,12 @@ FString SteppedProjection(const TArray<FVector2D>& A, const TArray<FVector2D>& B
     return Wire;
 }
 
-bool Read(FLiveCoreState& State, const FString& Wire, const TCHAR* Viewer = TEXT("player-a"),
-    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core493)
+bool Read(FLiveCoreState& State, const FString& Wire, const TCHAR* Viewer = TEXT("player-a"))
 {
     State.bHasSession = true;
     State.SessionId = TEXT("session-Zone");
     FString Error;
-    return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error, Viewer, TEXT("Zone"), nullptr, nullptr, Profile);
+    return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error, Viewer, TEXT("Zone"), nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494);
 }
 
 bool Current(const FLiveCoreState& State)
@@ -249,7 +248,6 @@ bool FLiveCoreSteppedZonesTest::RunTest(const FString& Parameters)
 {
     using namespace LiveCoreZonesTest;
     using namespace Warhammer::LiveCore;
-    constexpr auto Profile = LiveCoreProtocol::ECoreProfile::Core494;
     constexpr double W = 0.45 / 2.54;
     // Check both opposite cube corners in world space. Include the Y reflection,
     // the 44 x 60 board centre and the clearance above the independent grid.
@@ -267,7 +265,7 @@ bool FLiveCoreSteppedZonesTest::RunTest(const FString& Parameters)
     const TArray<FVector2D> North = {{0, 40}, {22, 40}, {22, 48}, {44, 48}, {44, 60}, {0, 60}};
     const TArray<FVector2D> South = {{44, 20}, {22, 20}, {22, 12}, {0, 12}, {0, 0}, {44, 0}};
     if (!TestTrue(TEXT("Layout B keeps both rings and their owners"),
-        Read(State, SteppedProjection(North, South), TEXT("player-a"), Profile) && Current(State) &&
+        Read(State, SteppedProjection(North, South)) && Current(State) &&
         State.DeploymentZones->A.PolygonInches == North && State.DeploymentZones->B.PolygonInches == South))
     { return false; }
     const auto A = DeploymentZoneTransforms(State, TEXT("player-a"));
@@ -292,7 +290,7 @@ bool FLiveCoreSteppedZonesTest::RunTest(const FString& Parameters)
     const TArray<FVector2D> West = {{0, 0}, {8, 0}, {8, 30}, {14, 30}, {14, 60}, {0, 60}};
     const TArray<FVector2D> East = {{44, 60}, {36, 60}, {36, 30}, {30, 30}, {30, 0}, {44, 0}};
     if (!TestTrue(TEXT("Layout C as B preserves west and east ownership"),
-        Read(Other, SteppedProjection(West, East, true), TEXT("player-b"), Profile) && Current(Other) &&
+        Read(Other, SteppedProjection(West, East, true), TEXT("player-b")) && Current(Other) &&
         Other.DeploymentZones->A.PolygonInches == West && Other.DeploymentZones->B.PolygonInches == East))
     { return false; }
     const auto Left = DeploymentZoneTransforms(Other, TEXT("player-a"));
@@ -303,14 +301,14 @@ bool FLiveCoreSteppedZonesTest::RunTest(const FString& Parameters)
     Other.DeploymentZones = State.DeploymentZones;
     TestTrue(TEXT("A's pair cannot be reused for B at the same revision and delivery"), Hidden(Other));
     TestTrue(TEXT("Ownership follows the issued row even if the north and south owners switch"),
-        Read(Other, SteppedProjection(South, North, true), TEXT("player-b"), Profile) && Current(Other) &&
+        Read(Other, SteppedProjection(South, North, true), TEXT("player-b")) && Current(Other) &&
         Other.DeploymentZones->A.PolygonInches == South && Other.DeploymentZones->B.PolygonInches == North);
 
     // Start at other vertices and mirror the two concave joins.
     const FString Mirrored = SteppedProjection({{44, 60}, {0, 60}, {0, 48.125}, {22.25, 48.125}, {22.25, 40}, {44, 40}},
         {{0, 0}, {44, 0}, {44, 12.25}, {21.75, 12.25}, {21.75, 20}, {0, 20}});
     TestTrue(TEXT("Fractional inward corners work on the opposite sides too"),
-        Read(State, Mirrored, TEXT("player-a"), Profile) && Current(State) &&
+        Read(State, Mirrored) && Current(State) &&
         Has(DeploymentZoneTransforms(State, TEXT("player-a")), 22.25, 40 + W, 22.25 + W, 48.125 + W) &&
         Has(DeploymentZoneTransforms(State, TEXT("player-b")), 21.75 - W, 12.25 - W, 21.75, 20 - W));
     return true;

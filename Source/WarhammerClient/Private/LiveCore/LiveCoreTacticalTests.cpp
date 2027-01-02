@@ -75,14 +75,13 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
     return true;
 }
 
-static bool ReadView(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer,
-    ECoreProfile Profile = ECoreProfile::Core494)
+static bool ReadView(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer)
 {
     FString Text, Error;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     return FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Text)) &&
-        LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile);
+        LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494);
 }
 }
 
@@ -154,11 +153,6 @@ bool FLiveCoreTacticalDrawTest::RunTest(const FString& Parameters)
     Block(TEXT("Wrong variant"), Variant, TEXT("variant_id"), MakeShared<FJsonValueString>(TEXT("other")));
     Block(TEXT("Missing variant inputs"), Variant, TEXT("required_inputs"), MakeShared<FJsonValueNull>());
     TestTrue(TEXT("Restored request still works"), ReadA() && State.TacticalDraw && State.Options.Num() == 1);
-
-    FLiveCoreState Legacy;
-    TestTrue(TEXT("49.3 keeps the ordinary finite option"), ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) &&
-        !Legacy.TacticalDraw && Legacy.TacticalCards.IsEmpty() && Legacy.Options.Num() == 1 &&
-        Legacy.FiniteOptionLabel(0).Equals(TEXT("Draw tactical secondary missions"), ESearchCase::CaseSensitive));
 
     FLiveCoreState Waiting;
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
@@ -250,10 +244,6 @@ bool FLiveCoreTacticalCardsTest::RunTest(const FString& Parameters)
     TestEqualSensitive(TEXT("Next request"), State.RequestId, Next);
     TestEqualSensitive(TEXT("First ordinary option"), State.Options[0].Id, Ids[0]->AsString());
     TestEqualSensitive(TEXT("Second ordinary option"), State.FiniteOptionLabel(1), FString(TEXT("Shuffle behind-enemy-lines")));
-    FLiveCoreState Legacy;
-    TestTrue(TEXT("49.3 retains the original follow-up without the new title list"),
-        ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) && !Legacy.TacticalDraw &&
-        Legacy.TacticalCards.IsEmpty() && Legacy.Options.Num() == 2 && Legacy.MissionSummary.Equals(TEXT("tactical")));
     LiveCoreProtocol::InvalidateDecisionPresentation(State);
     TestTrue(TEXT("Invalidation also clears titles"), State.TacticalCards.IsEmpty() && State.Options.IsEmpty());
 

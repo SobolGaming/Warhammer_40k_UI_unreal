@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 1048, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1049, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -192,6 +192,14 @@ On `codex/retire-493-live` from `d74b3b36`, delete only tests and supporting cod
 - **Distinct coverage.** Keep Normal Move for both vehicle shapes, Advance roll and stale/replay controls in DeploymentProtocol and Creation, and the 49.4.0 live reaction and fresh-turn registrations. The 49.4.0 Python histories cover owner and opponent identity before and after reveal, independent cursors, malformed offers and matching receipts. Shared 49.5.0 readers still need ordinary and moved poses. The five focused suites passed 52 tests. The four runner and three comparator controls also passed.
 - **History cost.** One baseline on `8613632` and one final run on `587e4561` used the same history runner. The baseline and maintenance parent have identical history inputs. The full process changed from 2,013 tests in **764.2 s** (736.0 CPU s) to 1,989 tests in **777.4 s** (741.1 CPU s). Discovery changed from 44.7 to 44.9 s. All retained IDs matched in order. The retired cases used just 0.575 s of test bodies. Build, package and other test loads overlapped. These measurements establish no reliable speedup. Editor CPU and active agent time were unavailable. The final run used below-normal process priority.
 - **Review and retries.** Separate fresh CODE and requirements reviewers passed [587e4561](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/587e4561132858f327edd6ba66a3949753f9526c) under read-only instructions without execution, writes, approvals, prior chat, peer verdicts or network. Private reports live under `.local/development` by commit. Earlier reviews found dead pose and vehicle switches, assertions masked by a reused cursor or inconsistent copies, missing finite-number validation and stale links. Confirmed the wrong cursor error and reproduced acceptance of an infinite display value before correcting the tests. Three earlier full runs launched before review was complete consumed another 2385.2 CPU s. Use focused checks during review, then launch the long suite once on stable code.
+
+### Retired projection expectations
+
+On `codex/retire-493-projection-expectations` from `842e08ef`, retire redundant assertions about how a 49.3.0 client would present issued choices. Limit edits to synthetic C++ tests and documentation. Contract 49.6.0 remains the development target. Reuse the corresponding 49.4.0 regression fixtures where the surviving test already exercises that reader. Do not add a gameplay feature to any legacy profile.
+
+- [ ] Remove checks whose sole purpose is preserving old generic buttons, labels or withholding annotations in an unlaunchable profile. Consolidate duplicate profile loops. Retain authentic invalid-version, wrong-build and cross-viewer refusals. Keep schema, recovery, idempotency, geometry, result and private-state assertions on supported readers or document any distinct diagnostic dependence.
+- [ ] Compare the ordered test inventory. Keep the full 569 Unit and Camera registrations and exercise all of them without warnings, skips, failures or duplicates. Compare test-body, elapsed and Editor CPU time against [the #318 baseline](#attached-command-profiling--repeated-handoff-checks). Report concurrency and limitations. Verify only test code changed.
+- [ ] Record two independent source reviews and the Windows Editor build. This changes no runtime behavior, Python histories or package content requirements. No live game, graphical check or manual verification is required for this maintenance change. It takes no runtime slot.
 
 ## Core authority and current work
 
