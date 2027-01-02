@@ -18450,20 +18450,61 @@ static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& C
     Rejected.Add(DrawJson(Root));
     Proposal->SetStringField(TEXT("selected_shooting_type"), TEXT("normal"));
     Proposal->SetStringField(TEXT("source_decision_request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('9')));
-    Rejected.Add(DrawJson(Root));
-    const auto Inspect = [&](const FSetupSnapshot& Snapshot)
+    const auto WrongSource = DrawJson(Root);
+    Rejected.Add(WrongSource);
+    const auto Inspect = [&](const FLiveCoreState& Seen, const FSetupSnapshot& Snapshot)
     {
-        const auto Prompt = State.SetupPrompt(true, false);
+        const auto Prompt = Seen.SetupPrompt(true, false);
         FString Detail(TEXT("Round 2   /   Player A   /   Read only"));
         if (!Snapshot.bB) { Detail += FString(TEXT("\nShooting declaration   /   ")) + MoveScouts; }
-        return RoundBoard496(State, Snapshot) && SameModels496(State, Before) && NoActions(State) &&
-            State.PlayerHeader() == (Snapshot.bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) &&
-            State.Phase == TEXT("battle / shooting") && !State.BattleTurn && !State.OpeningButtonOffer() &&
+        return RoundBoard496(Seen, Snapshot) && SameModels496(Seen, Before) && NoActions(Seen) &&
+            Seen.PlayerHeader() == (Snapshot.bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) &&
+            Seen.Phase == TEXT("battle / shooting") && !Seen.BattleTurn && !Seen.OpeningButtonOffer() &&
             Prompt && FString(Prompt->Title) == TEXT("Shooting") && FString(Prompt->Detail).Equals(Detail, ESearchCase::CaseSensitive);
     };
+
+    // Another device chose the type before this player recovered the lost unit reply.
+    // Reuse the same declaration and changed source at that newer checkpoint.
+    TArray<FOpenRequestAttempt> Reads;
+    auto Lost = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Lost.Get(), Reads);
+    const auto& Recovered = Lost->GetState();
+    Lost->OpenExistingSession(Endpoint, Control.Id, Shooting.Viewer());
+    if (!Test.TestTrue(TEXT("Declaration / start with the original unit selection"),
+        Access::Respond(Lost.Get(), 200, Delivery(Control, Shooting)) && Access::Respond(Lost.Get(), 200, Board(Shooting)) &&
+        HasShooter496(Recovered, Shooting))) { return false; }
+    const auto UnitButton = Recovered.OpeningButtonOffer();
+    Reads.Reset();
+    Lost->SubmitOption(MoveScouts, UnitButton);
+    const auto Sent = Access::PendingBody(Lost.Get());
+    const auto Latest = Delivery(Control, Actor);
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    if (!Test.TestTrue(TEXT("Declaration / newer metadata permits only the exact lost unit command to replay"),
+        Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && Access::UsesPlayerACredential(Lost.Get()) &&
+        Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
+        Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Shooting.Revision,
+            Shooting.Alias(), MoveScouts), ESearchCase::CaseSensitive) &&
+        Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && NoActions(Recovered) &&
+        Reconcile(Lost.Get(), Reads, false, Latest, true) && Access::UsesPlayerACredential(Lost.Get()) &&
+        Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+    const auto Journal = Delivery(Control, Type, EReply::Accepted, Command.CommandId, Shooting.Cursor());
+    if (!Test.TestTrue(TEXT("Declaration / the original type receipt cannot confirm a different shooter source"),
+        Access::Respond(Lost.Get(), 200, Journal) && Recovered.bLastCommandAccepted && Recovered.bBusy && NoActions(Recovered) &&
+        Reads.Num() == 2 && !Reads.Last().bMutation && Reads.Last().Path.EndsWith(TEXT("/projection")) &&
+        Access::Respond(Lost.Get(), 200, WrongSource) && !Recovered.Error.IsEmpty() && NoActions(Recovered) &&
+        Recovered.bLastCommandAccepted && Lost->CanRefresh() && Reads.Num() == 2)) { return false; }
+    Reads.Reset();
+    Lost->SubmitOption(MoveScouts, UnitButton);
+    Lost->Refresh();
+    if (!Test.TestTrue(TEXT("Declaration / refresh binds the original shooter and round without a second selection"),
+        Access::Respond(Lost.Get(), 200, Latest) && Access::Respond(Lost.Get(), 200, Body) && Inspect(Recovered, Actor) &&
+        Recovered.AcceptedActionCount == 1 && Access::PendingBody(Lost.Get()).IsEmpty() &&
+        !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+
     if (!Submit(Client.Get(), Type, Actor, TEXT("normal"), Body, Shooting.Alias(), Rejected) ||
         !Test.TestTrue(TEXT("Declaration / recover the accepted type and inspect the exact shooter without a weapon editor"),
-            Inspect(Actor) && State.bLastCommandAccepted && State.AcceptedActionCount == 1)) { return false; }
+            Inspect(State, Actor) && State.bLastCommandAccepted && State.AcceptedActionCount == 1)) { return false; }
     const auto Refresh = [&](const FSetupSnapshot& Snapshot, const FString& Projection)
     {
         Client->SubmitOption(TEXT("normal"), Normal);
@@ -18472,7 +18513,7 @@ static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& C
             !Access::PendingBody(Client.Get()).IsEmpty()) { return false; }
         Client->Refresh();
         return Access::Respond(Client.Get(), 200, Delivery(Control, Snapshot)) &&
-            Access::Respond(Client.Get(), 200, Projection) && Inspect(Snapshot) &&
+            Access::Respond(Client.Get(), 200, Projection) && Inspect(State, Snapshot) &&
             !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; });
     };
     if (!Test.TestTrue(TEXT("Declaration / refresh retires the old type button and cannot submit an allocation"),
@@ -18487,7 +18528,7 @@ static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& C
     Client->ContinuePlayerHandoff();
     return Test.TestTrue(TEXT("Declaration / B sees only the round and player with B's own history on handoff and refresh"),
         Access::Respond(Client.Get(), 200, Delivery(Control, Waiting)) && Access::Respond(Client.Get(), 200, Public) &&
-        !State.bLastCommandHasOutcome && Inspect(Waiting) && Refresh(Waiting, Public));
+        !State.bLastCommandHasOutcome && Inspect(State, Waiting) && Refresh(Waiting, Public));
 }
 }
 

@@ -31683,15 +31683,21 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     Exact(Latest->DrawDecision, LiveCoreProtocol::Opening495::MovementAction) &&
                     Exact(Latest->MovementActor, Prior->MovementActor))
                 { Accepted->MovementUnit = SelectedId; }
-                if (Prior->CanChooseShooting() && Latest->Revision == Outcome.Setup496->Revision &&
+                // Replay returns the type header from the original selection.
+                // A second device can already have answered that type. Keep the
+                // same viewer's source, selected unit and confirmed round when
+                // pairing that newer declaration with its first full read.
+                const bool bExactReply = Latest->Revision == Outcome.Setup496->Revision;
+                if (Prior->CanChooseShooting() && Outcome.bAccepted &&
                     Exact(Prior->DrawDecision, LiveCoreProtocol::Opening495::FirstShooting) &&
-                    Exact(Latest->DrawDecision, LiveCoreProtocol::Opening495::ShootType))
+                    Exact(Outcome.Setup496->DrawDecision, LiveCoreProtocol::Opening495::ShootType) &&
+                    Exact(Latest->MovementActor, Prior->MovementActor) &&
+                    (bExactReply || Latest->IsDeclaration()))
                 {
                     Accepted->ShotSource = Prior->Request;
                     Accepted->MovementUnit = SelectedId;
                 }
-                if (Prior->CanChooseShooting() && Latest->Revision == Outcome.Setup496->Revision &&
-                    Latest->IsDeclaration())
+                else if (Prior->CanChooseShooting() && bExactReply && Latest->IsDeclaration())
                 {
                     // A committed type choice keeps the unit selection's aliases
                     // alive only for this exact returned declaration.
