@@ -3222,18 +3222,18 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation; }) &&
         Access::PendingBody(Larger.Get()).IsEmpty() && List.HasAvailableOption(Shuffle))) { return false; }
 
-    auto Selection = Repeated;
-    Selection.CardActions = 2;
-    Selection.Revision += 4;
-    Selection.Follow = EDrawStop::Beacon;
-    Selection.Pair.Second = {TEXT("beacon"), TEXT("Beacon"), false, true};
-    Selection.Carriers[0] = BetaScouts;
-    Selection.Carriers[1] = nullptr;
-    if (!Submit(Larger.Get(), Repeated, Selection, *Shuffle, BothHands(Selection), nullptr) ||
+    auto NextBeacon = Repeated;
+    NextBeacon.CardActions = 2;
+    NextBeacon.Revision += 4;
+    NextBeacon.Follow = EDrawStop::Beacon;
+    NextBeacon.Pair.Second = {TEXT("beacon"), TEXT("Beacon"), false, true};
+    NextBeacon.Carriers[0] = BetaScouts;
+    NextBeacon.Carriers[1] = nullptr;
+    if (!Submit(Larger.Get(), Repeated, NextBeacon, *Shuffle, BothHands(NextBeacon), nullptr) ||
         !Test.TestTrue(TEXT("When Drawn / B sees the new public list and a read-only unit choice"),
-            ResultVisible(List, Selection) && Larger->BeginPlayerHandoff() && DisplayClearedForHandoff(List)))
+            ResultVisible(List, NextBeacon) && Larger->BeginPlayerHandoff() && DisplayClearedForHandoff(List)))
     { return false; }
-    auto ChangedHand = Selection;
+    auto ChangedHand = NextBeacon;
     ChangedHand.bB = false;
     ChangedHand.Revision = Masked.Revision;
     Larger->ContinuePlayerHandoff();
