@@ -23426,8 +23426,23 @@ static bool RetryOf(const FLiveCoreSetup496& Retry, const FLiveCoreSetup496& Pri
         DistinctCheckpoint(Retry, Prior);
 }
 
+// Unlike a waiting header a path rejection names a round. Validate it
+// before retaining an interrupted read or allowing a journal replay.
+// A previously unseen proposal may have been issued on another device.
+static bool ValidRejection(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+{
+    if (Next.RejectedPath.IsEmpty()) { return true; }
+    if (Next.VerifiedTurn().Before(Earlier.VerifiedTurn()) ||
+        Exact(Next.RejectedPath, Earlier.PathSource) || Exact(Next.RejectedPath, Earlier.ShotSource))
+    { return false; }
+    if (!Exact(Next.RejectedPath, Earlier.Request)) { return true; }
+    return Exact(Next.Viewer, Earlier.Viewer) && Exact(Earlier.DrawDecision, Opening495::MovementPath) &&
+        (Earlier.MovementUnit.IsEmpty() || RetryOf(Next, Earlier));
+}
+
 static bool FollowsBattleDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
+    if (!ValidRejection(Next, Earlier)) { return false; }
     // A newer header can skip Command entirely. Movement does not tell
     // us which missions were chosen. Require the full paired projection
     // to match the revealed choices, hand, ledgers and board in Follows.
@@ -23789,7 +23804,8 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     {
         const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
         if (Exact(Next.ShotSource, Earlier.Selection) || Exact(Next.ShotSource, Earlier.PathSource) ||
-            Exact(Next.ShotSource, Earlier.RejectedPath)) { return false; }
+            Exact(Next.ShotSource, Earlier.RejectedPath) ||
+            (!Next.ShotResult.IsEmpty() && Exact(Next.ShotResult, Earlier.PathResult))) { return false; }
         if (Exact(Next.ShotSource, Earlier.Request) &&
             (bOtherRound || !bSameViewer || !Exact(Earlier.DrawDecision, Opening495::FirstShooting) ||
                 !Exact(Next.MovementActor, Earlier.MovementActor) ||
@@ -23802,12 +23818,16 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     // An action seen on another device can advance before Refresh. If
     // this viewer saw the cited action, bind the same unit and mode just
     // as we do for our own receipt. Unseen actions need no local history.
-    if (Next.IsPath() && !Next.PathSource.IsEmpty() && Exact(Next.Viewer, Earlier.Viewer))
+    if (Next.IsPath() && !Next.PathSource.IsEmpty())
     {
-        if (bOtherRound && (Exact(Next.PathSource, Earlier.PathSource) ||
+        const bool bOtherSource = bOtherRound || !Exact(Next.Viewer, Earlier.Viewer);
+        if (Exact(Next.PathSource, Earlier.Selection) || Exact(Next.PathSource, Earlier.ShotSource) ||
+            Exact(Next.PathSource, Earlier.RejectedPath) ||
+            (!Next.PathResult.IsEmpty() && Exact(Next.PathResult, Earlier.ShotResult))) { return false; }
+        if (bOtherSource && (Exact(Next.PathSource, Earlier.PathSource) ||
             (!Next.PathResult.IsEmpty() && Exact(Next.PathResult, Earlier.PathResult)))) { return false; }
         if (Exact(Next.PathSource, Earlier.Request) &&
-            (bOtherRound || !Exact(Earlier.DrawDecision, Opening495::MovementAction) ||
+            (bOtherSource || !Exact(Earlier.DrawDecision, Opening495::MovementAction) ||
                 !Exact(Next.MovementActor, Earlier.MovementActor) ||
                 (!Earlier.MovementUnit.IsEmpty() && !Exact(Next.MovementUnit, Earlier.MovementUnit)) ||
                 (!Earlier.Digest.IsEmpty() && !Earlier.ListedPathActions.ContainsByPredicate(
@@ -23820,8 +23840,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     }
     // A direct reopen on a correction has no local command history. The
     // paired header still identifies the spent proposal, never its source.
-    if (!Earlier.RejectedPath.IsEmpty() && Exact(Next.Viewer, Earlier.Viewer) &&
-        (Exact(Next.Request, Earlier.RejectedPath) || Exact(Next.PathSource, Earlier.RejectedPath))) { return false; }
+    if (!Earlier.RejectedPath.IsEmpty() && Exact(Next.Request, Earlier.RejectedPath)) { return false; }
     // Headers omit reaction details. Compare only complete projections.
     // Catalog records can recur in later windows within the same viewer.
     if (Earlier.HasReactionDetails() && Next.HasReactionDetails())
@@ -31899,10 +31918,11 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             // A selected action is retired before the typed proposal arrives.
             // Only this viewer's bound path may still reference that action.
             // The same source/result may survive an issued correction.
-            if (Fresh && Fresh->IsPath() && Exact(Retired.Key, ExpectedViewerPlayerId) &&
+            if (Fresh && Fresh->IsPath() &&
                 (Retired.Value.Contains(Fresh->PathResult) ||
                     (Retired.Value.Contains(Fresh->PathSource) &&
-                        (!Own || !Own->IsPath() || !Exact(Own->PathSource, Fresh->PathSource) ||
+                        (!Own || !Exact(Retired.Key, ExpectedViewerPlayerId) ||
+                         !Own->IsPath() || !Exact(Own->PathSource, Fresh->PathSource) ||
                          !LiveCoreProtocol::Setup496::SamePathAction(*Own, *Fresh) ||
                          (!Own->PathResult.IsEmpty() && !Exact(Own->PathResult, Fresh->PathResult)) ||
                          (!Exact(Own->Request, Fresh->Request) &&
@@ -32499,9 +32519,8 @@ void FLiveCoreSession::ReconcileUnknown()
                             return Retained.bBattleDecision && !Unit.IsEmpty() &&
                                 Exact(Observed->MovementActor, Prior->MovementActor) &&
                                 Exact(Observed->MovementUnit, Unit) &&
-                                (!Exact(Observed->RejectedPath, Prior->Request) ||
-                                    LiveCoreProtocol::Setup496::RetryOf(*Observed, *Prior)) &&
-                                !Exact(Observed->RejectedPath, Prior->PathSource) &&
+                                LiveCoreProtocol::Setup496::ValidRejection(*Observed, *Prior) &&
+                                (!Other || LiveCoreProtocol::Setup496::ValidRejection(*Observed, *Other)) &&
                                 LiveCoreProtocol::Setup496::AdvancesBattle(*Observed, *Prior);
                         }
                         if (!Observed->RefusalCode.IsEmpty())

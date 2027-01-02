@@ -15902,12 +15902,14 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
     if (!Check(TEXT("a different action or reused retry ID leaves the original path locked for reconciliation"),
         WrongRefusal != Receipt && Access::Respond(Client.Get(), 422, WrongRefusal) &&
         State.bUnknown && State.bCanReconcile && NoActions(State) && !Client->CanBeginPlayerHandoff())) { return false; }
+    FString WrongRound;
     if (!bMoverB && !bAdvance && Action.Round == 1)
     {
         Violation->SetNumberField(TEXT("battle_round"), 2);
-        if (!Check(TEXT("a rejection citing this path in another round cannot authorize replay"),
-            Reconcile(Client.Get(), Reads, false, DrawJson(Session), false))) { return false; }
+        WrongRound = DrawJson(Session);
         Violation->SetNumberField(TEXT("battle_round"), Action.Round);
+        if (!Check(TEXT("a rejection citing this path in another round cannot authorize replay"),
+            Reconcile(Client.Get(), Reads, false, WrongRound, false))) { return false; }
     }
     if (!Check(TEXT("the matching rejection permits only the original command"),
         Reconcile(Client.Get(), Reads, false, DrawJson(Session), true) &&
@@ -16030,13 +16032,51 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
                 Device->Shutdown();
                 continue;
             }
-            if (!Access::Respond(Device.Get(), 200, DrawJson(Session))) { return false; }
+            if (!Check(TEXT("a wrong-round rejection stops refresh before the projection read"),
+                Access::Respond(Device.Get(), 200, WrongRound) && !Screen.Error.IsEmpty() && NoActions(Screen) &&
+                Device->CanRefresh() && Reads.Num() == 1 && Reads[0].Verb == TEXT("GET"))) { return false; }
+            Device->Refresh();
+            if (!Check(TEXT("the matching rejection still permits a fresh projection read"),
+                Access::Respond(Device.Get(), 200, DrawJson(Session)) && Reads.Num() == 3 &&
+                Reads[1].Verb == TEXT("GET") && Reads[2].Verb == TEXT("GET") &&
+                Reads[2].Path.EndsWith(TEXT("/projection")) && NoActions(Screen))) { return false; }
         }
         if (!Check(TEXT("the selection receipt permits a newer board or corrected proposal"),
             Access::Respond(Device.Get(), 200, bRetryElsewhere ? PathView496(Retry) : WithMovedScouts(Setup(Control, After), 25)) &&
             Screen.Error.IsEmpty() && Screen.AcceptedActionCount == 1 &&
             (bRetryElsewhere ? Screen.Deployment && Screen.RequestId == Retry.Alias() :
                 HasMovementUnits496(Screen) && Screen.RequestId == After.Alias()))) { return false; }
+        Device->Shutdown();
+    }
+
+    // A has no earlier receipt on this client. Only B has seen the path.
+    {
+        const auto Device = MakeShared<FLiveCoreSession>(Launch);
+        const auto& Screen = Device->GetState();
+        Reads.Reset();
+        Access::HoldRequests(Device.Get(), Reads);
+        Device->OpenExistingSession(Endpoint, Control.Id, Waiting.Viewer());
+        if (!Check(TEXT("B can hand off the waiting path to A"),
+            Access::Respond(Device.Get(), 200, Delivery(Control, Waiting)) &&
+            Access::Respond(Device.Get(), 200, PathView496(Waiting)) && Screen.Error.IsEmpty() &&
+            NoActions(Screen) && Device->BeginPlayerHandoff())) { return false; }
+        auto OtherSource = Action;
+        OtherSource.bB = true;
+        const auto Header = Delivery(Control, Path);
+        const auto Ready = [&](const FString& Body)
+        {
+            Device->ContinuePlayerHandoff();
+            return Access::Respond(Device.Get(), 200, Header) && Access::Respond(Device.Get(), 200, Body);
+        };
+        if (!Check(TEXT("A's path cannot use B's action source"),
+            Ready(PathBody.Replace(Action.Alias(), OtherSource.Alias())) && !Screen.Error.IsEmpty() && DisplayClearedForHandoff(Screen)) ||
+            !Check(TEXT("A's path cannot use B's result"),
+                Ready(PathBody.Replace(Action.ResultAlias(), OtherSource.ResultAlias())) &&
+                !Screen.Error.IsEmpty() && DisplayClearedForHandoff(Screen)) ||
+            !Check(TEXT("A's own source and result restore the editor on the same request"),
+                Ready(PathBody) && Screen.Error.IsEmpty() && Screen.Deployment && Screen.RequestId == Path.Alias() &&
+                !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+        { return false; }
         Device->Shutdown();
     }
 
