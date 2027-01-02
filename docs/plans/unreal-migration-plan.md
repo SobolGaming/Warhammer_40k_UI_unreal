@@ -1,12 +1,34 @@
 # Unreal client migration and development plan
 
-**Revision 1068, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1069, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-ORDERSB — Share Tactical payments and declines on 49.6
+
+On `codex/p2-ordersb-496`, extend the [following hand](#p2-selectb--share-objective-and-unit-choices-on-496) to New Orders and Tactical replacement. Reuse the common finite controls and the [payment safeguards](#p2-outcome--paid-and-free-tactical-choices). Stop at the next unsupported interaction. Leave B’s Movement input, weapon declarations and later gameplay for separate work.
+
+- [ ] Offer the acting viewer exactly the issued paid and decline options with the quoted cost. Submit once, follow supported requests and show Core’s actual changes, including public expenses by player. Label the count of guard decisions so skipped objectives are clear.
+- [ ] Bind uses, transactions and discard evidence to the correct hand even when both players have history. Preserve session, game, actor, request, viewer, revision, exact receipt, recovery, privacy and stale-input checks. Keep [Core #926](https://github.com/SobolGaming/Warhammer_40k_AI/issues/926) opaque until an explicit viewer-safe reference is available. Keep both players’ authorized cards, assignments, points and board through refresh, handoff and the next read-only decision.
+- [ ] Replace obsolete read-only assertions, extend shared contract and recovery coverage and follow issued choices in the existing live game. Record actual paths and gaps without replaying for a specific card.
+
+### Following payment verification
+
+**Frontier slot 51 on parent `f8c32bbec735748372efd2972340a7ae8c5b2fb4`.** Use the [frontier schedule](#choose-complementary-games) with both owners, priced choices, declines, ledger faults, privacy, recovery, handoffs, terrain and the longest currently supported player path. Repeat When Drawn or Beacon if offered. Next scheduled expansion is slot 55.
+
+- [ ] Freeze the runtime source, complete independent CODE and requirements reviews, build the Windows Development Editor and run focused interaction, privacy and recovery tests, discovery, the five Slate controls, Unit and Camera, launcher controls, [ordered histories](../development/history-discovery.md#commands) and both transport checks.
+- [ ] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in independent 49.6.0 games, plus the delayed observer. Build and check Resources, Managed, Attach, 49.5, 49.4 and default in the verified [current installation](#windows-playtest-slot). Record the actual requests, any gaps and timing. Linux remains untested.
+- [ ] **P2-ORDERSB496-V1, required before merge.** Codex runs one visible Managed game when the display is free. No owner retest is required. Use Windows x64, UE 5.8.3 and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [build and install](../development/p2-selection-496.md#prepare-and-compile) with both `$expectedSource` values set to the reviewed runtime SHA and a fresh copy label. Use that receipt with the [Managed launch steps](../development/p2-outcome-496.md#build-and-verify). Verify the physical current installation before every launch. Allow one game window for up to 30 minutes for entry and observation. Keep request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check the [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both A units. Place both squads at the [Scout positions](../development/p2-selection-496.md#scout-positions). Pass both redeploys and pre-battle actions. Use Hand off and Ready for each viewer change.
+2. Select the Scouts, Deep Strike and the vehicle in turn when offered. Choose Remain Stationary for each. Inspect the issued reaction on both viewers. Check privacy, actor, description and unchanged board. Refresh the actor, decline once and verify the response and actual next request.
+3. Check Shooting handoff, refresh A and select the Scouts. Check the displayed shooting types, choose Normal if offered and inspect the actual outcome. At Command, verify that A can only hand off, B sees the issued draw count and Refresh keeps the offer. Confirm the draw once as B.
+4. After refresh, follow the [issued choices](#following-objective-and-unit-verification) for either actor. On New Orders or replacement, verify the public view, hand back to B and refresh. Select an issued paid option once if available and decline later priced offers when possible. Record the actual cost, balance, card changes, marker or guard history, successive receipts and visible results. Answer fresh supported requests only. Stop at the first unsupported prompt. Never reroll for an offer.
+5. Check both viewers with Hand off, Ready and Refresh. Verify the curtain, public payment summary, authorized mission details, CP and VP, ten placed and four unplaced models, terrain and absence of the other player’s private results or controls. Record actual coverage, HTTP results, timing, private captures, executable path and hash and shutdown. Investigate unexpected responses.
 
 ## P2-SELECTB — Share objective and unit choices on 49.6
 
