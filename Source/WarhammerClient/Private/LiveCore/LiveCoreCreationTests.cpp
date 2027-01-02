@@ -18452,55 +18452,77 @@ static bool CheckDeclarationStop496(FAutomationTestBase& Test, const FControl& C
     Proposal->SetStringField(TEXT("source_decision_request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('9')));
     const auto WrongSource = DrawJson(Root);
     Rejected.Add(WrongSource);
-    const auto Inspect = [&](const FLiveCoreState& Seen, const FSetupSnapshot& Snapshot)
+    const auto Inspect = [&](const FLiveCoreState& Seen, const FSetupSnapshot& Snapshot, int32 Balance = 3)
     {
         const auto Prompt = Seen.SetupPrompt(true, false);
-        FString Detail(TEXT("Round 2   /   Player A   /   Read only"));
+        auto Detail = FString::Printf(TEXT("Round %d   /   Player A   /   Read only"), Snapshot.Round);
         if (!Snapshot.bB) { Detail += FString(TEXT("\nShooting declaration   /   ")) + MoveScouts; }
-        return RoundBoard496(Seen, Snapshot) && SameModels496(Seen, Before) && NoActions(Seen) &&
+        return RoundBoard496(Seen, Snapshot, Balance) && SameModels496(Seen, Before) && NoActions(Seen) &&
             Seen.PlayerHeader() == (Snapshot.bB ? TEXT("PLAYER B") : TEXT("PLAYER A")) &&
             Seen.Phase == TEXT("battle / shooting") && !Seen.BattleTurn && !Seen.OpeningButtonOffer() &&
             Prompt && FString(Prompt->Title) == TEXT("Shooting") && FString(Prompt->Detail).Equals(Detail, ESearchCase::CaseSensitive);
     };
 
-    // Another device chose the type before this player recovered the lost unit reply.
-    // Reuse the same declaration and changed source at that newer checkpoint.
-    TArray<FOpenRequestAttempt> Reads;
-    auto Lost = MakeShared<FLiveCoreSession>(Launch);
-    Access::HoldRequests(Lost.Get(), Reads);
-    const auto& Recovered = Lost->GetState();
-    Lost->OpenExistingSession(Endpoint, Control.Id, Shooting.Viewer());
-    if (!Test.TestTrue(TEXT("Declaration / start with the original unit selection"),
-        Access::Respond(Lost.Get(), 200, Delivery(Control, Shooting)) && Access::Respond(Lost.Get(), 200, Board(Shooting)) &&
-        HasShooter496(Recovered, Shooting))) { return false; }
-    const auto UnitButton = Recovered.OpeningButtonOffer();
-    Reads.Reset();
-    Lost->SubmitOption(MoveScouts, UnitButton);
-    const auto Sent = Access::PendingBody(Lost.Get());
-    const auto Latest = Delivery(Control, Actor);
-    Wire::FCommandEnvelope Command;
-    Wire::FReadError Error;
-    if (!Test.TestTrue(TEXT("Declaration / newer metadata permits only the exact lost unit command to replay"),
-        Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && Access::UsesPlayerACredential(Lost.Get()) &&
-        Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
-        Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Shooting.Revision,
-            Shooting.Alias(), MoveScouts), ESearchCase::CaseSensitive) &&
-        Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && NoActions(Recovered) &&
-        Reconcile(Lost.Get(), Reads, false, Latest, true) && Access::UsesPlayerACredential(Lost.Get()) &&
-        Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
-    const auto Journal = Delivery(Control, Type, EReply::Accepted, Command.CommandId, Shooting.Cursor());
-    if (!Test.TestTrue(TEXT("Declaration / the original type receipt cannot confirm a different shooter source"),
-        Access::Respond(Lost.Get(), 200, Journal) && Recovered.bLastCommandAccepted && Recovered.bBusy && NoActions(Recovered) &&
-        Reads.Num() == 2 && !Reads.Last().bMutation && Reads.Last().Path.EndsWith(TEXT("/projection")) &&
-        Access::Respond(Lost.Get(), 200, WrongSource) && !Recovered.Error.IsEmpty() && NoActions(Recovered) &&
-        Recovered.bLastCommandAccepted && Lost->CanRefresh() && Reads.Num() == 2)) { return false; }
-    Reads.Reset();
-    Lost->SubmitOption(MoveScouts, UnitButton);
-    Lost->Refresh();
-    if (!Test.TestTrue(TEXT("Declaration / refresh binds the original shooter and round without a second selection"),
-        Access::Respond(Lost.Get(), 200, Latest) && Access::Respond(Lost.Get(), 200, Body) && Inspect(Recovered, Actor) &&
-        Recovered.AcceptedActionCount == 1 && Access::PendingBody(Lost.Get()).IsEmpty() &&
-        !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+    // Another device can finish this selection or advance to a new one
+    // before the original unit command is recovered from the journal.
+    const auto OpeningHeader = Delivery(Control, Shooting);
+    const auto OpeningBody = Board(Shooting);
+    const auto Replay = [&](const FSetupSnapshot& Observed, int32 Balance, const FString& Invalid, const FString& Valid)
+    {
+        const auto Case = FString::Printf(TEXT("Declaration replay / R%d / "), Observed.Round);
+        TArray<FOpenRequestAttempt> Reads;
+        auto Lost = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Lost.Get(), Reads);
+        const auto& Recovered = Lost->GetState();
+        Lost->OpenExistingSession(Endpoint, Control.Id, Shooting.Viewer());
+        if (!Test.TestTrue(Case + TEXT("start with the original unit selection"),
+            Access::Respond(Lost.Get(), 200, OpeningHeader) && Access::Respond(Lost.Get(), 200, OpeningBody) &&
+            HasShooter496(Recovered, Shooting))) { return false; }
+        const auto UnitButton = Recovered.OpeningButtonOffer();
+        Reads.Reset();
+        Lost->SubmitOption(MoveScouts, UnitButton);
+        const auto Sent = Access::PendingBody(Lost.Get());
+        const auto Latest = Delivery(Control, Observed);
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        if (!Test.TestTrue(Case + TEXT("newer metadata permits only the exact lost unit command to replay"),
+            Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && Access::UsesPlayerACredential(Lost.Get()) &&
+            Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
+            Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Shooting.Revision,
+                Shooting.Alias(), MoveScouts), ESearchCase::CaseSensitive) &&
+            Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && NoActions(Recovered) &&
+            Reconcile(Lost.Get(), Reads, false, Latest, true) && Access::UsesPlayerACredential(Lost.Get()) &&
+            Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+        const auto Journal = Delivery(Control, Type, EReply::Accepted, Command.CommandId, Shooting.Cursor());
+        if (!Test.TestTrue(Case + TEXT("reject the wrong selection source at the newer checkpoint"),
+            Access::Respond(Lost.Get(), 200, Journal) && Recovered.bLastCommandAccepted && Recovered.bBusy && NoActions(Recovered) &&
+            Reads.Num() == 2 && !Reads.Last().bMutation && Reads.Last().Path.EndsWith(TEXT("/projection")) &&
+            Access::Respond(Lost.Get(), 200, Invalid) && !Recovered.Error.IsEmpty() && NoActions(Recovered) &&
+            Recovered.bLastCommandAccepted && Lost->CanRefresh() && Reads.Num() == 2)) { return false; }
+        Reads.Reset();
+        Lost->SubmitOption(MoveScouts, UnitButton);
+        Lost->Refresh();
+        return Test.TestTrue(Case + TEXT("refresh restores the declaration without another player command"),
+            Access::Respond(Lost.Get(), 200, Latest) && Access::Respond(Lost.Get(), 200, Valid) &&
+            Inspect(Recovered, Observed, Balance) &&
+            Recovered.AcceptedActionCount == 1 && Access::PendingBody(Lost.Get()).IsEmpty() &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
+    };
+    if (!Replay(Actor, 3, WrongSource, Body)) { return false; }
+
+    // Same models and unit, but both selection aliases belong to a fresh turn.
+    // Alter only the request ID to check that the old source cannot be reused.
+    auto Later = Actor;
+    ++Later.Round;
+    Later.Revision += 120;
+    Later.DeclarationSourceRevision += 120;
+    const auto NewRoot = DeclarationView496(Test, Control, Later, Board);
+    if (!NewRoot) { return false; }
+    const auto NewProposal = NewRoot->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
+    NewProposal->SetStringField(TEXT("source_decision_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('8')));
+    const auto Fresh = DrawJson(NewRoot);
+    NewProposal->SetStringField(TEXT("source_decision_request_id"), Shooting.Alias());
+    if (!Replay(Later, 5, DrawJson(NewRoot), Fresh)) { return false; }
 
     if (!Submit(Client.Get(), Type, Actor, TEXT("normal"), Body, Shooting.Alias(), Rejected) ||
         !Test.TestTrue(TEXT("Declaration / recover the accepted type and inspect the exact shooter without a weapon editor"),

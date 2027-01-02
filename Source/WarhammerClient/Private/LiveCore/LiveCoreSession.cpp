@@ -393,6 +393,13 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     }
     // These refer to the authenticated shooter's selection, not the command ID.
     FString ShotSource, ShotResult, DeclaredType;
+    // A replayed selection receipt may predate the current declaration.
+    // Its identity constrains that declaration only if it is the same shot.
+    struct FReplayedShooter
+    {
+        FString Source, Unit;
+    };
+    TOptional<FReplayedShooter> ReplayedShooter;
     static constexpr TCHAR Declaration[] = TEXT("submit_shooting_declaration");
     bool IsDeclaration() const { return DrawDecision.Equals(Declaration, ESearchCase::CaseSensitive); }
     static constexpr TCHAR MissionOpportunity[] = TEXT("start_mission_action");
@@ -23848,6 +23855,13 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
 // distinct from replaying a type offer under a new request identity.
 static bool ContinuesShot(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
+    if (Earlier.ReplayedShooter)
+    {
+        return Next.IsDeclaration() && Next.Revision == Earlier.Revision &&
+            Exact(Next.Request, Earlier.Request) && Exact(Next.Viewer, Earlier.Viewer) &&
+            Exact(Next.MovementActor, Earlier.MovementActor) && Next.BattleRound == Earlier.LastConfirmed.Round &&
+            Exact(Next.MovementUnit, Earlier.ReplayedShooter->Unit) && Exact(Next.ShotSource, Earlier.ReplayedShooter->Source);
+    }
     return Next.IsDeclaration() && Exact(Earlier.DrawDecision, Opening495::ShootType) &&
         Next.Revision > Earlier.Revision && Exact(Next.Viewer, Earlier.Viewer) &&
         Exact(Next.MovementActor, Earlier.MovementActor) && Exact(Next.MovementUnit, Earlier.MovementUnit) &&
@@ -23897,6 +23911,10 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     if (!Next.ShotSource.IsEmpty())
     {
         const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
+        if (Earlier.ReplayedShooter && bSameViewer && Next.Revision == Earlier.Revision &&
+            (Exact(Next.ShotSource, Earlier.ReplayedShooter->Source) ||
+                (Next.BattleRound == Earlier.LastConfirmed.Round && Exact(Next.MovementUnit, Earlier.ReplayedShooter->Unit))) &&
+            !ContinuesShot(Next, Earlier)) { return false; }
         if (Exact(Next.ShotSource, Earlier.Selection) || Exact(Next.ShotSource, Earlier.PathSource) ||
             Exact(Next.ShotSource, Earlier.RejectedPath) ||
             (!Next.ShotResult.IsEmpty() && Exact(Next.ShotResult, Earlier.PathResult))) { return false; }
@@ -31694,8 +31712,17 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     Exact(Latest->MovementActor, Prior->MovementActor) &&
                     (bExactReply || Latest->IsDeclaration()))
                 {
-                    Accepted->ShotSource = Prior->Request;
-                    Accepted->MovementUnit = SelectedId;
+                    if (bExactReply)
+                    {
+                        Accepted->ShotSource = Prior->Request;
+                        Accepted->MovementUnit = SelectedId;
+                    }
+                    else
+                    {
+                        // The intervening type may also have completed without
+                        // attacks. A different shooter needs its own fresh source.
+                        Accepted->ReplayedShooter = FLiveCoreSetup496::FReplayedShooter{Prior->Request, SelectedId};
+                    }
                 }
                 else if (Prior->CanChooseShooting() && bExactReply && Latest->IsDeclaration())
                 {
@@ -32047,8 +32074,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             if (Fresh && !Fresh->ShotSource.IsEmpty() &&
                 (Retired.Value.Contains(Fresh->ShotResult) ||
                  (Retired.Value.Contains(Fresh->ShotSource) &&
-                    (!Own || !Exact(Retired.Key, ExpectedViewerPlayerId) || !Exact(Own->ShotSource, Fresh->ShotSource) ||
-                        (!Exact(Own->Request, Fresh->Request) && !LiveCoreProtocol::Setup496::ContinuesShot(*Fresh, *Own))))))
+                    (!Own || !Exact(Retired.Key, ExpectedViewerPlayerId) ||
+                        ((!Exact(Own->Request, Fresh->Request) || !Exact(Own->ShotSource, Fresh->ShotSource)) &&
+                            !LiveCoreProtocol::Setup496::ContinuesShot(*Fresh, *Own))))))
             { bVerified = false; break; }
             if ((Fresh && Fresh->bPlacement && Retired.Value.Contains(Fresh->Selection) &&
                     (!Own || !Exact(Retired.Key, ExpectedViewerPlayerId) || !Exact(Own->Selection, Fresh->Selection))) ||
