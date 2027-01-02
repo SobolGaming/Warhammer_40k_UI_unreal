@@ -1,5 +1,7 @@
 # Warhammer 40k Unreal client
 
+Develop on [the newest Core contract](docs/plans/unreal-migration-plan.md#frontier-first). Select `-CoreVersion 49.6.0` explicitly on Windows or `--core-version 49.6.0` in Python. Older profiles serve compatibility and diagnosis. The current launcher default is temporary.
+
 Use [49.6.0 for setup through the first Movement prompt](docs/development/p2-outcome-496.md) or 49.5.0 for longer gameplay. Omit the version for the 49.4.0 default and delayed setup observer. See [active Core profiles](docs/development/core-startup.md). Keep sessions on their original Core. Instructions for 49.3.0 or older require the historical client and launchers.
 
 On 49.6.0 the acting player can choose a Tactical mission to replace or decline when offered. New Orders shows the base CP cost. Check the returned balance and card history for the outcome. Core can advance directly to Movement. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.

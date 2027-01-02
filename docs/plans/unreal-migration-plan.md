@@ -1,12 +1,12 @@
 # Unreal client migration and development plan
 
-**Revision 1046, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1048, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
-**Current priority, 2027-01-01.** Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+**Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
 
 ## P2-OUTCOME — Paid and free Tactical choices
 
@@ -19,9 +19,9 @@ On `codex/p2-outcome-496` from [#318](https://github.com/SobolGaming/Warhammer_4
 
 ### Verification
 
-**Full slot 42 on parent 2fae0b82bacf55549e4aebccb4229bb2a37aeda1.** Recovery and privacy change. Run the full [live regression selection](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/2fae0b82bacf55549e4aebccb4229bb2a37aeda1/docs/plans/unreal-migration-plan.md#select-the-cases-before-testing) now. Next scheduled full run remains 45.
+**Frontier slot 42 on runtime parent `2fae0b82`.** Expand for recovery and privacy. Next scheduled expansion remains 45. [The frontier schedule](#select-the-cases-before-testing) replaces the old seven-game 49.5.0 matrix from this slot. Treat previous counts as historical.
 
-Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+On Core 49.6.0 run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction`. Keep the 49.4.0 delayed observer, transport faults, focused controls, discovery, pilot, Unit and Camera, offline suites, package and both visible games. Run short checks on both retained legacy packages and the transitional default. Use the exact candidate’s ordered history list.
 
 The two Windows x64 UE 5.8.3 graphical checks below block merge. Codex runs them. No human choice is required. Follow the [preparation, compilation, placement and launch instructions](../development/p2-outcome-496.md) using the reviewed source, Core 49.6.0 `275cd2ff`, one window per game up to ten minutes, loopback and a fresh verified [current](#windows-playtest-slot) path and hash before each launch. Record private captures, responses and shutdown.
 
@@ -31,6 +31,22 @@ The two Windows x64 UE 5.8.3 graphical checks below block merge. Codex runs them
 **Both games.** Check the opening board and 16 footprint outlines. Hand off through the opaque curtain and Ready. Refresh both players. On issued When Drawn choose Keep if offered. For an objective choose an offered marker as B. For carrier or guard choose an offered unit as A and prefer Skip on further assignments if issued. Check B cannot see private selections. Do not seek named draws.
 
 Use only offered options. Check the actor, exact target and displayed cost before submitting once. Verify one creation (201), one start (200), 13 accepted commands through draw and one HTTP 200 per subsequent action. Check both refreshed views for actual balances, scores, active and discarded titles, authorized selections and next prompt. Stop at Movement without moving. Preserve and investigate unexpected responses. Do not synthesize missing decisions.
+
+### Non-graphical verification
+
+Windows x64 UE 5.8.3 Development, Codex, 2027-01-02 UTC. Use [the tested runtime source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/8613632ac9cabe702aa1199cc5895a237006f1cc) for reproduction. The later integration of [#320](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/320) changes policy, documentation and a standalone contract comparison tool. It changes no Game, Editor, Core pin, build recipe or launcher files.
+
+- [x] Two fresh independent, instruction-limited read-only source reviewers passed after the earlier fixes. No execution, write, approval, prior conversation, author notes, peer verdict or network access in the reviews. Verify the implementation separately through [the native evidence](evidence/2027-01-02-p2outcome496-native.json).
+- [x] Editor and package built. 3,212 automated checks passed plus five Slate controls. The separate seven-case focused run overlaps the suite. The 605 offline checks, 2,013 histories and 569 Unit and Camera IDs describe this source. The history and Unit inventories are unchanged from the parent. Replaced fixed decline and predicted card assumptions within existing cases. Preserved malformed choices, identity, privacy, stale replies and recovery. The history process took 764.2 s with 736.0 CPU s and the Unit job took 600.6 s. Concurrent runs and workstation load prevent an isolated performance comparison. Agent and full process-tree CPU times were unavailable.
+- [x] All three independent 49.6.0 player games passed in the Editor and in both packaged connection modes. Checked delayed watch on 49.4.0, synthetic transport and timeout faults, resources, 49.5.0, 49.4.0 and the default. No retired 49.5.0 campaign is included in the count. Package tests used the verified physical `current` slot. No rendering, input or Linux result is implied by these passes.
+
+Both graphical criteria above still block merge during the display hold. To run those checks later, use a clean checkout at the tested runtime commit with the [verified installation procedure](../development/p2-outcome-496.md#build-and-verify). Preserve the integrated branch and return to it after verification.
+
+### First frontier gameplay gap
+
+The real 49.6.0 setup reaches a Movement request. [The live test](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/8613632ac9cabe702aa1199cc5895a237006f1cc/Source/WarhammerClient/Private/LiveCore/LiveCoreIntegrationTests.cpp#L1675-L1691) stops before answering it. [BattleOpening496](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/8613632ac9cabe702aa1199cc5895a237006f1cc/Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp#L19752-L19804) reads the offered units, requires three rows, then clears the options. [SubmitShooting](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/8613632ac9cabe702aa1199cc5895a237006f1cc/Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp#L29162-L29168) also rejects the profile. The first observed stop is local. Further progression on this contract remains unverified.
+
+For the next gameplay change, extend the same real game beyond that stop. Share unit and action controls, bind issued IDs to the authorized roster and preserve actor handoff, stale input rejection, receipt reconciliation and uncertain recovery. Exercise a different count and order. Dispatch from the next actual request. Validate typed paths and shooting independently before exposing their writes. Do not bypass session checks to run a legacy selector.
 
 ### Core observations
 
@@ -185,6 +201,31 @@ Codex ran both graphical checks on Windows x64 with UE 5.8.3 and Core 49.6.0 at 
 - **V2 Attach** A Tactical and B Fixed. A Tempting Target and Secure No Man's Land appeared. Only B could choose central-01. Both saw that objective through both free declines and refreshed Movement with thirteen models, one CP each and zero VP. No When Drawn prompt occurred.
 - The [terrain check](../../tests/migration/check_terrain_footprints.py) passed on 42 views covering both players through deployment, the draw, subsequent actions and the final refresh. Minimum exposed coverage was 72% across 672 ring checks.
 
+## Frontier first
+
+**Owner direction, 2027-01-01.** Develop every new capability on the newest Core contract. Treat every previous contract as legacy immediately. This policy, [the support limit](#supported-core-contracts) and [test selection](#select-the-cases-before-testing) supersede older profile defaults, proof sequences and mandatory legacy gameplay matrices throughout the repository. Historical results retain their original scope.
+
+**Assume portability first.** Start a successor on the working reader, controls, submissions, recovery and display. A minor release should normally cost a pin update, a comparison and regression checks. A new contract number alone never disables an existing action or justifies a parallel implementation. Assume the code works for planning and routing, then validate that assumption before claiming it works. Never assume the session, authority or data can be reused. Reject unknown builds and malformed or unauthorized inputs. Keep new unsupported interactions visible and safe, with no invented response.
+
+### Adopt a Core release
+
+1. Resolve the latest published contract and exact Core commit. Compare it with the previous frontier using the [comparison command](../development/core-startup.md#compare-core-contracts). Record both contract versions and build identities. A different build under the same version still needs pin and behavior verification. It consumes no additional contract slot.
+2. Read changed operations, schemas, IDs, examples, privacy semantics and gameplay notes. Check the canonical session template and catalog. Classify each difference as unchanged behavior, compatible extension, intentional incompatibility, or suspected Core regression. Review semantic changes even when there is no JSON diff. Compare a major release for breaking changes before exposing affected writes.
+3. Register the exact build and create fresh sessions. Exercise existing client paths unchanged against the new Core first, including a prior working game and failure recovery through the normal launchers. Capture the first incompatible request, response or client refusal. Distinguish a client version gate from an actual Core difference. Do not mark untested capabilities passed or return to an older host silently.
+4. Reuse controls for new content and unexpected sequences. Dispatch on the current authorized request, including interruptions, revised choices and changed actors. Add only genuinely missing interaction or result handling. Isolate real payload differences at the adapter, with paired evidence and a removal condition. Reproduce and report genuine Core defects upstream. Keep the original failure.
+5. Verify the shared behavior and the affected differences. Promote the new frontier as the default once essential create, play, recovery and shutdown paths pass. Switch launcher, host, package and native defaults together. Retire any excess version and delete dead code in this same adoption PR. Record observed limits, skipped checks, remaining work and test cost.
+
+### First playable Windows game
+
+The priority is a configurable local match through scoring on the approved HUD. Keep each step in a bounded PR. Prefer one real match through several phases with representative choices, plus targeted contract and failure checks. Exhaustive ability coverage, visual polish and Linux verification can follow. Preserve the remaining [project goals](#ordered-milestones).
+
+- [x] **[Policy and tools, PR #320](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/320).** Changed the selection policy and measured [the legacy baseline](#balanced-live-regression). On Windows at `78f865ea`, all three [offline checks](../../tests/migration/test_compare_core_contracts.py) passed. The [comparison](../development/core-startup.md#compare-core-contracts) found one new proposal and 16 unchanged operations between 49.5.0 and 49.6.0. The later [26d48fb](https://github.com/SobolGaming/Warhammer_40k_AI/commit/26d48fb84e22a87a651cfb0db359c76f7fe84c13) retained 49.6.0 and changed the decision documentation without changing schemas, examples or operations. The active build remains `275cd2f`. This is a static comparison. No runtime slot, manual or graphical gate for this tooling change.
+  - Fresh independent read-only CODE and requirements reviews passed at [78f865ea](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/78f865ea9e5e1716b340ff83bf48e1586dd269db) with no execution, writes, approvals or network. CODE found a nested path error at `4247fc0d`. The repair produced identical real reports from the repository root and its contracts directory. Original reports are local in `.local/development` under each reviewed commit prefix.
+- [ ] **Finish the open interaction.** Complete [#319](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/319) on 49.6.0 using the revised test selection. Retain both graphical checks, recovery and privacy. Keep graphical checks pending during display holds.
+- [ ] **Consolidate and retire.** Run existing Movement and shooting paths on the frontier. Identify the exact point where profile dispatch prevents reuse. Share the interaction code, preserve real differences, and remove the superseded branches and tests. Start with the unreachable 49.3 live selectors. Keep evidence of which active consumer needs each remaining exception.
+- [ ] **Play through on the frontier.** Use the existing deployment and Movement controls, then shooting, allocation, reactions, charge, fight, turn changes and scoring. Confirm each representative interaction on 49.6.0, replace the corresponding legacy game in automation and record the first unsupported prompt. Verify a fresh pinned match with combat, a score and a result across handoffs and reopen. Promote the default on evidence.
+- [ ] **Configure the match.** Bring [native roster entry](#roster-imports) forward alongside shared controls. Keep development presets usable while [Core #924](https://github.com/SobolGaming/Warhammer_40k_AI/issues/924) is open. Confirm an edited roster through the Core-owned catalog and creation service before claiming a configurable game. Defer other import formats until the native path works.
+
 ## Core authority and current work
 
 **Decision of 2027-01-01.** Core owns the catalog, eligibility, sequencing, legality, counts, costs, automatic resolution and scoring in every phase. Unreal displays the authenticated viewer’s current offer, collects one intent, submits the issued option or typed proposal through the shared command path, and renders the resulting authoritative view. This section replaces all older instructions to enable individual card combinations or prove Core’s rule tree in Unreal. Earlier checklists record what a particular build demonstrated. Their suggested next combinations are retired. The [ordered milestones](#ordered-milestones) and product coverage requirements remain in force.
@@ -212,7 +253,7 @@ Every implementation PR must address the applicable rows in its checklist and re
 
 ### Implementation sequence and audit
 
-Prioritize a useful workflow and deletion of repeated work at each boundary. Give each bounded item a branch and PR, combining its runtime correction and obsolete-test deletion. Use the [architecture boundaries](../../architecture.md#variable-size-controls-and-viewer-state) and the [current selection policy](#select-the-cases-before-testing). The following locations are an audit of [the #314 baseline](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/tree/fc18174bbc127229ec4e2e3dec7931a9fd12d2ec). They describe outstanding work.
+Prioritize a useful workflow and deletion of repeated work at each boundary. Give each bounded item a branch and PR, combining its runtime correction and obsolete-test deletion. Use the [architecture boundaries](../../architecture.md#variable-size-controls-and-viewer-state) and the [current selection policy](#select-the-cases-before-testing). Use the [first playable Windows sequence](#first-playable-windows-game) to order this work. The following locations are an audit of [the #314 baseline](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/tree/fc18174bbc127229ec4e2e3dec7931a9fd12d2ec). They describe outstanding work.
 
 - [x] **P2-SELECTION** Finish [#315](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/315) first. Delete the six-marker sequence, four-target assumption, unit eligibility and predicted successor tests. Use issued subsets, reordered rows and results, optional Skip, a short sequence, a repeat and an actor change. Keep the private carrier, selected marker, assignment and Skip history. Preserve the tested finite actions and recovery.
 - [x] **Return-fire histories** [#317](#history-cleanup--return-fire-checkpoints) removes repeated intermediate stops and consolidates rifle count, ordering and casualty combinations in [the 49.5 verifier](../../tests/migration/verify_p4_redeploy495.py) and the matching `test_prepare_p4_pair_*495.py` modules.
@@ -232,7 +273,7 @@ Prioritize a useful workflow and deletion of repeated work at each boundary. Giv
 
 ### Test cost baseline
 
-[PR #314](evidence/2027-01-01-p2issued496-native.json) took 62.8 minutes headless on Windows. Its live phase took 38.7 minutes, Unit and Camera 6.7 minutes, history 8.7 minutes overlapping other work, package build 2.4 minutes and package checks 7.6 minutes. The [two graphical runs](evidence/2027-01-01-p2issued496-visible.json) took about 16.7 minutes combined. CPU and agent time were not captured. Each avoided full permutation PR of similar size avoids roughly 80 minutes of testing plus review. Deleting one test has no such guaranteed saving. Using those same seven #314 gameplay durations, an eligible rotation would save 12.8–13.6 minutes with both free attached routes retained or 23.0–23.7 minutes with all three attached routes rotated out. The ranges reflect which ordinary routes run. That is already part of the policy. Assume no additional savings for shared changes until measured.
+[PR #314](evidence/2027-01-01-p2issued496-native.json) took 62.8 minutes headless on Windows. Its live phase took 38.7 minutes, Unit and Camera 6.7 minutes, history 8.7 minutes overlapping other work, package build 2.4 minutes and package checks 7.6 minutes. The [two graphical runs](evidence/2027-01-01-p2issued496-visible.json) took about 16.7 minutes combined. CPU and agent time were not captured. Each avoided full permutation PR of similar size avoids roughly 80 minutes of testing plus review. Deleting one test has no such guaranteed saving. Using those same seven #314 gameplay durations, an eligible rotation would save 12.8–13.6 minutes with both free attached routes retained or 23.0–23.7 minutes with all three attached routes rotated out. The ranges reflect which ordinary routes run. These figures describe the previous rotation. [Frontier-first selection](#select-the-cases-before-testing) supersedes it. Measure the new schedule separately.
 
 ### Guidance verification
 
@@ -252,7 +293,7 @@ Prioritize a useful workflow and deletion of repeated work at each boundary. Giv
 
 Use the [implementation sequence](#implementation-sequence-and-audit) as the active queue. Promote a capability only after the user-facing workflow and verification pass. Keep the last working profile usable. Track unsupported descriptors as explicit gaps. Preserve P3–P10 presentation, profile, reconnect, platform and cutover work.
 
-- [x] **P2-ISSUED** Verified the issued When Drawn answers in [#314](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/314). The next runtime change is P2-SELECTION. Retain the issued-ID, original-command, repeated-request and masked-view protections throughout.
+- [x] **P2-ISSUED** Verified the issued When Drawn answers in [#314](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/314). P2-SELECTION passed on #315. Retain the issued-ID, original-command, repeated-request and masked-view protections throughout.
 
 ### Acceptance by interaction
 
@@ -12366,14 +12407,19 @@ On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGamin
 
 ## Supported Core contracts
 
-**Owner decision, 2026-12-29 UTC.** Prioritize the newest integrated Core. Keep at most three exact client contracts in total, including the newest. P10-C496 targets the 49.6.0 standard opening. Use 49.5.0 for the existing longer playable routes. Default to 49.4.0 for its broader controls and delayed setup observer. The earlier 49.3.0 default and the P10-R496 host switch are historical. Older proof material remains evidence only. This rule supersedes earlier instructions to keep retired launch profiles active.
+**Three is a ceiling, including the frontier.** Keep fewer when older versions no longer help. Never add a feature to a legacy version first or require it to reach feature parity. Old sessions stay on their original exact runtime and client. No save conversion or implicit fallback.
 
-When adopting a newer contract, retire the oldest in the same change. Reconcile defaults, player and spectator capabilities, launch and preparation choices, exact pins, package checks and guides. Carry necessary behavior and negative tests forward. Keep sessions bound to the exact original Core. Never route an unsupported request to a different version.
+| Role | Current contract | Purpose |
+| --- | --- | --- |
+| Frontier | 49.6.0 | All forward development, real gameplay regression, graphical checks and new games for development. Pass the version explicitly during the transition. |
+| Legacy | 49.5.0 | Compatibility and diagnosis of earlier longer gameplay. |
+| Legacy | 49.4.0 | Current no-argument default, older controls and delayed setup on Windows Attach. Keep this temporary default until the [promotion checks](#adopt-a-core-release) pass. |
 
-- [x] Limit the [active launch and preparation paths](../development/core-profile-window.md) to the current three profiles. Keep historical artifacts and exact-session checks intact.
-- [x] Verify all retained profiles and early rejection of retired selections. This tooling change has no new gameplay, manual or graphical criteria and does not advance the gameplay merge count.
+**Retirement is part of adoption.** On adding a fourth contract remove the oldest in the same change. Inventory actual dependants, migrate any still-needed behavior to shared controls and follow [test deletion](#retire-obsolete-tests). Remove exclusive runtime branches, pins, readers, launch switches, helpers, fixtures, live tests, Python histories, scheduled cases, registration and inventory entries, packaged assets and active instructions. Reconcile platform defaults and capability limits. Verify retired selections fail before launch. Preserve original records in Git, user data and exact-session boundaries. Do not delete a shared file merely because its path names an older commit. The 49.3-derived standard template is byte-identical on 49.4 and 49.5. Track its current consumers until the last one retires.
 
 ## Balanced live regression
+
+Follow [frontier-first selection](#select-the-cases-before-testing) from slot 42. Across 17 consecutive completed native reports (slots 25–41), the seven 49.5 games ran 119 times, totaling 34,603 seconds, or 33m56s per slot. This is the sum of their recorded live spans, including setup. It is not a measured wall-time saving. Compare the revised checks and any new coverage separately. See [slot 41](evidence/2027-01-01-p2selection496-native.json).
 
 The [five-merge comparison](test-update.md#five-merge-decision) informs the cadence. Follow [the current selection rules](#select-the-cases-before-testing) for interaction coverage. Earlier experiments report their own original checks.
 
@@ -12463,24 +12509,23 @@ Step 4 of [the testing plan](test-update.md#bounded-implementation-prs) starts a
 
 ### Select the cases before testing
 
-1. Count runtime and host migration PRs in merge order after #259. Exclude docs, test maintenance, withdrawn implementations and retries. Record the parent, slot, affected interfaces, exact selectors, rotated cases and next full slot in the plan, guide and PR. Recheck at integration. An early full run does not reset the schedule.
-2. Keep the independent reviews, optimized launcher and history suites, Unit and Camera, builds, package resources, Managed, Attach and version compatibility controls. Exercise real Core on every runtime PR. Record results by interaction and boundary using [the acceptance table](#acceptance-by-interaction). Select representative positive, malformed, rejected, stale, recovery and privacy cases. Combine setup while preserving isolated failures. Neither the test count nor a title list is a correctness target. Document additions, retirements and changed inventories. Apply [test retirement](#retire-obsolete-tests) before freezing the active suite. Run all retained required checks.
-3. Run the complementary long and short games below and each materially changed interaction, including actors and relevant failure paths. Use a single complete game to cover multiple checks where possible. For the packaged graphical games, verify the actual hand and roles through the normal launcher. Exercise the changed control when offered. Retain the handoff, focus, rendered board and outcome checks. Use parameterized fixtures for branches the live draw did not expose. Do not reroll for named combinations or gate on a game per rule permutation.
-4. Run the full seven on every fifth slot, release, shared framework, version or contract changes, privacy or recovery changes, related failure or uncertain impact. Exercise all additional affected boundaries. Record deferred unchanged routes separately. Correct failures before merge. Preserve historical evidence without reviving retired pair-specific gates. The seven selectors below are the current distinct controls. If a responsibility disappears or is consolidated, update this table, cadence, discovery and commands together. Never reschedule an obsolete test.
+1. Count runtime and host migration PRs in merge order after #259. Exclude docs, test maintenance, withdrawn implementations and retries. Record the parent, slot, affected interfaces, exact selectors and next expanded slot in the plan, guide and PR. Recheck at integration. An early expanded run does not reset the schedule.
+2. Exercise the newest Core on each runtime PR. Keep independent reviews, headless controls, real player sessions, Unit and Camera, launcher and retained histories, package integrity, Managed and Attach, shutdown, and the required graphical checks. Follow [acceptance by interaction](#acceptance-by-interaction). Always check the framework and changed interactions. Include real commands and representative rejection, stale, recovery and privacy paths. Share expensive setup while preserving independent failures.
+3. On every fifth runtime merge, release, contract change or material risk to shared behavior, expand **frontier** coverage. Include all materially affected interactions, long play and unusual paths supported on that frontier. Use the real launcher and one verified physical [current installation](#windows-playtest-slot) per packaged run. Keep outstanding regressions visible until resolved. Never spin games for a named draw, and never count a test from an older version as a pass on the frontier.
+4. Legacy checks cover startup, exact session identity, projection, a representative command and clean shutdown on retained versions. Use the shortest existing compatible path. Verify a legacy-only surface when directly affected, including the current delayed observer. A specific regression or migration comparison can justify an individual longer diagnostic. Record the reason, versions and result. Shared changes, privacy, recovery and the fifth slot no longer trigger a full legacy campaign.
 
 ### Choose complementary games
 
-For the current 49.5.0 gameplay baseline, prefix the following selectors with `Warhammer.LiveCore.Setup.`. Each game starts fresh. Follow the milestone guide for setup, expected results, per-player history verification and shutdown.
+Effective at slot 42. The previous alternating and seven-game 49.5.0 matrix is retired from routine acceptance. It is not deferred work on every PR. Preserve useful distinct coverage as frontier cases when the shared control becomes reachable. Delete obsolete controls and update their inventories as the corresponding implementations retire.
 
-| Slot | Long game through combat | Short mission control |
-| --- | --- | --- |
-| Odd | `PairReturnHoldDeepFirst495` | `FixedMovementScoutFirst495` with Tactical B |
-| Even | `PairReturnHoldScoutFirst495` | `TacticalDrawADeepFirst495` with Tactical A |
-| Full | Both deployment orders | Both Tactical assignments |
+| Coverage | Current executable checks |
+| --- | --- |
+| Frontier player | On 49.6.0 run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in separate games. The last two share the first test’s namespace. Check the most advanced available interactions and individual HTTP results. |
+| Frontier package | Verify resources, 49.6.0 Managed and Attach and applicable real input criteria. Explicitly record missing gameplay beyond the current prompt. Add each successfully ported shared gameplay test here. |
+| Legacy smoke | Check 49.5.0 and 49.4.0 startup and a real command through the package. Check the no-argument default. While delayed setup is legacy-only, retain its distinct observer and transport coverage. |
+| Extended frontier | Exercise all supported shared gameplay boundaries and affected faults. Next scheduled expansion is slot 45. Unreachable long-match coverage is an open [playability goal](#first-playable-windows-game), never a synthetic pass. |
 
-For attached units, include both free routes when they exercise distinct changed behavior. The full seven include all four standard controls, both free routes and the paid Draught stop `AttachedShadowLordUseShooter495`. Include that paid path immediately when its behavior or a shared dependency changes. When a version changes, map the remaining responsibilities to supported selectors. Verify replacements and delete redundant routes in the same PR.
-
-Record the exact required and deferred cases in both the guide and PR, with the next full slot. Record the current test names, fresh hosts, actual HTTP results and private evidence. Check the selected names against the results, count only passes on the candidate, and report deferred cases separately. A skipped route earns no pass. If no complete checklist or safe mapping exists, run all applicable cases.
+Record actual cases and evidence, fresh hosts, source and package identities, failures, unverified paths and elapsed cost. When a responsibility transfers, update selectors, discovery, counts and evidence checks together. Do not discard a legitimate failure or conceal missing coverage by changing an expected count.
 
 ## Windows playtest slot
 
