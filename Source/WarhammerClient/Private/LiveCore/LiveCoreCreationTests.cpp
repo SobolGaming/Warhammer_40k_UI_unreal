@@ -29,6 +29,11 @@ namespace LiveCoreDeploymentTest
     FString ReserveProjection(int32 Count, const TCHAR* Kind);
 }
 
+namespace LiveCoreOverwatchTest
+{
+FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
+}
+
 struct FOpenRequestAttempt
 {
     FString Verb;
@@ -748,7 +753,7 @@ enum class EFirstUnit496 { Selection, Placement, Placed, AlphaScouts, AlphaDeep,
 enum class EAfterPlacement496
 {
     RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders, TacticalMovement,
-    FixedAction, FixedRemaining, FixedLast, FixedShooting, FixedPath, FixedRetry
+    FixedAction, FixedRemaining, FixedLast, FixedShooting, FixedPath, FixedRetry, FixedReaction
 };
 
 static bool AlphaPlacement496(EFirstUnit496 Unit)
@@ -1248,6 +1253,34 @@ static bool HasTemptingChoices(const FLiveCoreState& State);
 static bool DrawMasked(EDrawStop Stop, bool bViewerB, EDrawOwner Owner);
 static const TCHAR* FollowType(EDrawStop Stop, bool bViewerB, EDrawOwner Owner = EDrawOwner::B);
 static FString DrawJson(const TSharedPtr<FJsonObject>& Object);
+
+// Overlay only the public decision and its three identical proposal copies.
+// Preserve each fixture's authorized board, resources and player identities.
+static bool AddOverwatch(FAutomationTestBase& Test, const FControl& Control, const TSharedPtr<FJsonObject>& View,
+    const TCHAR* Request, TCHAR WindowDigit, TCHAR RecordDigit)
+{
+    auto Body = LiveCoreOverwatchTest::Projection(Test, Control.Id, Control.Game)
+        .Replace(TEXT("viewer-B:Rx.41"), Request)
+        .Replace(TEXT("window-1"), *(TEXT("view-window-") + FString::ChrN(64, WindowDigit)));
+    if (RecordDigit != TEXT('e'))
+    {
+        Body.ReplaceInline(*(TEXT("view-record-") + FString::ChrN(64, TEXT('e'))),
+            *(TEXT("view-record-") + FString::ChrN(64, RecordDigit)));
+    }
+    TSharedPtr<FJsonObject> Reaction;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Body, Reaction, Error)) { return false; }
+    const auto Source = Reaction->GetObjectField(TEXT("projection"));
+    for (const TCHAR* Key : {TEXT("pending_decision"), TEXT("pending_proposal")})
+    { View->SetObjectField(Key, Source->GetObjectField(Key)); }
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Ref = MakeShared<FJsonObject>();
+    Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
+    Ref->SetStringField(TEXT("reference_id"), TEXT("submit_parameterized_payload"));
+    Board->SetArrayField(TEXT("legal_candidate_refs"), {MakeShared<FJsonValueObject>(Ref)});
+    return true;
+}
+
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
     EDrawOwner Owner = EDrawOwner::B, bool bStandardObjectives = false,
     const Profile496Tests::FSetupSnapshot* Snapshot = nullptr);
@@ -1406,7 +1439,8 @@ struct FSetupSnapshot
     }
     bool Acting() const
     {
-        if (Deployed()) { return bB == (Next == EAfterPlacement496::RedeployB || Next == EAfterPlacement496::PrebattleB); }
+        if (Deployed()) { return bB == (Next == EAfterPlacement496::RedeployB || Next == EAfterPlacement496::PrebattleB ||
+            Next == EAfterPlacement496::FixedReaction); }
         return Revealed() ? bB != Placed() : bB == (Choices == 1);
     }
     const TCHAR* SelectionAlias() const
@@ -1427,7 +1461,9 @@ struct FSetupSnapshot
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("05"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("05"),
                 TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("06"),
-                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("06")
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("06"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('d')) + TEXT("08"),
+                TEXT("view-request-") + FString::ChrN(62, TEXT('e')) + TEXT("08")
             };
             return *Requests[2 * (int32(Next) - int32(EAfterPlacement496::FixedAction)) + int32(bB)];
         }
@@ -1610,6 +1646,7 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
         Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
         if (View.Battle()) { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
         Status->SetStringField(TEXT("decision_type"), View.Next == EAfterPlacement496::FixedShooting ? TEXT("select_shooting_unit") :
+            View.Next == EAfterPlacement496::FixedReaction ? TEXT("submit_stratagem_target_proposal") :
             View.Next == EAfterPlacement496::FixedPath ? TEXT("submit_movement_proposal") :
             View.Next == EAfterPlacement496::FixedAction ? TEXT("select_movement_action") :
             View.TacticalMovement() ? TEXT("select_movement_unit") :
@@ -2416,6 +2453,172 @@ static bool HasMovementUnits496(const FLiveCoreState& State)
 static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Control,
     const FSetupSnapshot& Action, const FString& ViewAction, ELiveCoreGroundAction Motion);
 
+// Continue the interrupted handoff. A missed an action on another device.
+// The current request identifies the responder and the permitted submission.
+static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
+    TArray<FOpenRequestAttempt>& Attempts, FSetupSnapshot Waiting, FSetupSnapshot Actor)
+{
+    const auto& State = Client.GetState();
+    const auto Check = [&](const TCHAR* Name, bool bOk)
+    { return Test.TestTrue(FString(TEXT("Movement exit 49.6 / ")) + Name, bOk); };
+    Waiting.Next = Actor.Next = EAfterPlacement496::FixedReaction;
+    Waiting.Revision += 7;
+    Actor.Revision += 6;
+    const auto Reaction = [&](const FSetupSnapshot& Snapshot, TSharedPtr<FJsonObject>& Out)
+    {
+        Wire::FReadError Error;
+        return Wire::ParseObject(Setup(Control, Snapshot), Out, Error) &&
+            AddOverwatch(Test, Control, Out->GetObjectField(TEXT("projection")), Snapshot.Alias(),
+                Snapshot.bB ? TEXT('b') : TEXT('a'), Snapshot.bB ? TEXT('e') : TEXT('d'));
+    };
+    TSharedPtr<FJsonObject> A, B;
+    if (!Check(TEXT("both viewers have independent reaction aliases"), Reaction(Waiting, A) && Reaction(Actor, B)))
+    { return false; }
+    const auto Ready = [&](const FString& Metadata, const FString& Body)
+    {
+        Client.ContinuePlayerHandoff();
+        return Access::Respond(Client, 200, Metadata) && Access::Respond(Client, 200, Body);
+    };
+    const auto Board = [&]()
+    {
+        return State.Error.IsEmpty() && State.Models.Num() == 10 && State.UnplacedModelCount == 4 &&
+            State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+            State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0;
+    };
+    if (!Ready(Delivery(Control, Waiting), DrawJson(A))) { return false; }
+    const auto Prompt = State.SetupPrompt(true, false);
+    if (!Check(TEXT("turn owner sees the board and a handoff without the actor's offer"),
+        Board() && NoActions(State) && State.ViewerPlayerId == Waiting.Viewer() &&
+        Prompt && FString(Prompt->Title) == TEXT("Fire Overwatch") && FString(Prompt->Detail).Contains(TEXT("Player B")) &&
+        Client.BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+
+    const auto Metadata = Delivery(Control, Actor);
+    const auto Valid = DrawJson(B);
+    const auto View = B->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Candidate = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))
+        ->GetArrayField(TEXT("legal_candidate_refs"))[0]->AsObject();
+    const auto Blocked = [&](const TCHAR* Name, const FString& Invalid)
+    {
+        return Check(Name, Invalid != Valid && Ready(Metadata, Invalid) && !State.Error.IsEmpty() &&
+            DisplayClearedForHandoff(State) && NoActions(State) && Access::CredentialsCleared(Client));
+    };
+    const auto Reject = [&](const TCHAR* Name, const TSharedPtr<FJsonObject>& Row,
+        const TCHAR* Key, const TSharedPtr<FJsonValue>& Replacement)
+    {
+        const auto Original = Row->Values.FindChecked(Key);
+        Row->SetField(Key, Replacement);
+        const auto Invalid = DrawJson(B);
+        Row->SetField(Key, Original);
+        return Blocked(Name, Invalid);
+    };
+    if (!Reject(TEXT("request must be declinable"), Payload, TEXT("declinable"), MakeShared<FJsonValueBoolean>(false)) ||
+        !Reject(TEXT("handler must also permit decline"), Payload->GetObjectField(TEXT("handler_payload")),
+            TEXT("declinable"), MakeShared<FJsonValueBoolean>(false)) ||
+        !Reject(TEXT("the turn owner cannot replace the responder"), Pending, TEXT("actor_id"),
+            MakeShared<FJsonValueString>(Waiting.Viewer())) ||
+        !Reject(TEXT("fixed parameterized option"), Pending->GetArrayField(TEXT("options"))[0]->AsObject(),
+            TEXT("option_id"), MakeShared<FJsonValueString>(TEXT("decline_stratagem_window"))) ||
+        !Reject(TEXT("board must cite that same option"), Candidate, TEXT("reference_id"),
+            MakeShared<FJsonValueString>(TEXT("different"))) ||
+        !Reject(TEXT("issued target binding is not the submission schema"),
+            Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")), TEXT("proposal_schema_ref"),
+            MakeShared<FJsonValueString>(TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding"))) ||
+        !Reject(TEXT("foreign request on one proposal copy"), Proposal, TEXT("request_id"),
+            MakeShared<FJsonValueString>(Waiting.Alias())) ||
+        !Reject(TEXT("reaction window must match the proposal"),
+            Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window")), TEXT("window_id"),
+            MakeShared<FJsonValueString>(TEXT("view-window-") + FString::ChrN(64, TEXT('a')))) ||
+        !Blocked(TEXT("consistent copies cannot reuse A's timing window alias"),
+            Valid.Replace(*(TEXT("view-window-") + FString::ChrN(64, TEXT('b'))),
+                *(TEXT("view-window-") + FString::ChrN(64, TEXT('a'))))) ||
+        !Reject(TEXT("mismatched catalog record on a proposal copy"), Proposal->GetObjectField(TEXT("catalog_record")),
+            TEXT("record_id"), MakeShared<FJsonValueString>(TEXT("view-record-") + FString::ChrN(64, TEXT('d')))))
+    { return false; }
+    if (!Check(TEXT("only B receives the current free decline"),
+        Ready(Metadata, Valid) && Board() && State.ViewerPlayerId == Actor.Viewer() && State.RequestId == Actor.Alias() &&
+        State.Overwatch && State.CurrentDecline() == State.Overwatch && !State.OpeningButtonOffer() &&
+        !LiveCoreProtocol::ReviewableStratagem(State) && !State.Deployment && State.Options.IsEmpty() &&
+        !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; })))
+    { return false; }
+    const auto Old = State.Overwatch;
+    Client.Refresh();
+    if (!Check(TEXT("refresh retires the original button at the same checkpoint"),
+        NoActions(State) && Access::Respond(Client, 200, Metadata) && Access::Respond(Client, 200, Valid) &&
+        Board() && State.Overwatch && State.Overwatch != Old)) { return false; }
+    const auto Offer = State.Overwatch;
+    const auto Copy = *Offer;
+    Attempts.Reset();
+    Client.SubmitOption(TEXT("decline_stratagem_window"));
+    if (!Check(TEXT("no copied, stale, finite, paid or duplicate command"),
+        !Client.DeclineStratagem(*Old) && !Client.DeclineStratagem(Copy) && !Access::TryStratagemUse(Client, *Offer) &&
+        Attempts.IsEmpty() && Client.DeclineStratagem(*Offer) && !Client.DeclineStratagem(*Offer) &&
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && Access::UsesPlayerBCredential(Client) &&
+        NoActions(State) && State.bBusy)) { return false; }
+    const auto Sent = Access::PendingBody(Client);
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    if (!Check(TEXT("bind B's session, revision and request on the common parameterized wire"),
+        Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
+        Command.SessionId == Control.Id && Command.ExpectedSessionRevision == Actor.Revision &&
+        Command.RequestId && *Command.RequestId == Actor.Alias() && Command.ResultId &&
+        *Command.ResultId == Command.CommandId + TEXT("-result") && Command.SubmissionKind == TEXT("parameterized_payload")))
+    { return false; }
+    const auto Submission = Command.Json->GetObjectField(TEXT("submission"));
+    const auto Answer = Submission->GetObjectField(TEXT("payload"));
+    if (!Check(TEXT("decline contains only the exact submission kind"),
+        Submission->Values.Num() == 2 && Answer->Values.Num() == 1 &&
+        Answer->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive)))
+    { return false; }
+
+    auto Shooting = Actor;
+    Shooting.Next = EAfterPlacement496::FixedShooting;
+    Shooting.Revision += 11;
+    const auto Receipt = [&](const FString& Id, EReply Kind)
+    {
+        return Delivery(Control, Shooting, Kind, Id, Actor.Cursor())
+            .Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision"));
+    };
+    const auto Accepted = Receipt(Command.CommandId, EReply::Accepted);
+    if (!Check(TEXT("reused request keeps input locked until the identical command is reconciled"),
+        Access::Respond(Client, 200, Accepted.Replace(Shooting.Alias(), Actor.Alias())) &&
+        State.bUnknown && State.bCanReconcile && NoActions(State) && !Client.CanRefresh() && !Client.CanBeginPlayerHandoff() &&
+        Reconcile(Client, Attempts, false, Delivery(Control, Waiting), false) &&
+        Reconcile(Client, Attempts, false, Delivery(Control, Shooting), true) &&
+        Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive) && Access::UsesPlayerBCredential(Client) &&
+        Access::Respond(Client, 200, Accepted) && State.bLastCommandAccepted && State.bLastCommandCommitted && NoActions(State) &&
+        Access::Respond(Client, 200, Setup(Control, Shooting)) && Board() && NoActions(State) &&
+        State.AcceptedActionCount == 1 && !Client.DeclineStratagem(*Offer) && Attempts.Num() == 2))
+    { return false; }
+    const auto WaitingShot = State.SetupPrompt(true, false);
+    if (!Check(TEXT("no shooter details or controls for the waiting player"),
+        WaitingShot && FString(WaitingShot->Title) == TEXT("Shooting") && !FString(WaitingShot->Detail).Contains(MoveScouts) &&
+        !FString(WaitingShot->Detail).Contains(TEXT("Scouts")) && Client.BeginPlayerHandoff() &&
+        DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
+
+    // A fresh direct open has no local selection or previous action. A
+    // recorded refusal consumes its command without reopening an editor.
+    TArray<FOpenRequestAttempt> Reads;
+    auto Reopened = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Reopened.Get(), Reads);
+    Reopened->OpenExistingSession(Endpoint, Control.Id, Actor.Viewer());
+    const auto& Refused = Reopened->GetState();
+    if (!Check(TEXT("the current public reaction can be opened directly"),
+        Access::Respond(Reopened.Get(), 200, Metadata) && Access::Respond(Reopened.Get(), 200, Valid) &&
+        Refused.Overwatch && !Reopened->DeclineStratagem(*Offer) && Reopened->DeclineStratagem(*Refused.Overwatch) &&
+        Wire::ReadCommandEnvelope(Access::PendingBody(Reopened.Get()), Command, Error, Wire::EWireProfile::Contract49)))
+    { return false; }
+    Reads.Reset();
+    if (!Access::Respond(Reopened.Get(), 422, Receipt(Command.CommandId, EReply::Recorded))) { return false; }
+    Reopened->ReconcileUnknown();
+    return Check(TEXT("bound 422 is visible, final and separate from placement and path retries"),
+        Reads.IsEmpty() && Refused.LastHttpStatus == 422 && Refused.Error.Contains(TEXT("proposal_invalid")) &&
+        Refused.bLastCommandHasOutcome && !Refused.bLastCommandAccepted && Refused.bLastCommandCommitted &&
+        !Refused.bUnknown && !Refused.bCanReconcile && NoActions(Refused) && !Reopened->CanBeginPlayerHandoff());
+}
+
 // Extend the existing Fixed game. Keep the original setup, identity and handoff history.
 static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
     TArray<FOpenRequestAttempt>& Attempts, const FSetupSnapshot& Start)
@@ -2533,6 +2736,8 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         DisplayClearedForHandoff(State) && NoActions(State) && !State.Error.IsEmpty() &&
         Access::PendingBody(Client).IsEmpty())) { return false; }
 
+    if (!CheckMovementExit496(Test, Control, Client, Attempts, Remaining, Observer)) { return false; }
+    Attempts.Reset();
     auto Shooting = Remaining;
     Shooting.Next = EAfterPlacement496::FixedShooting;
     Shooting.Revision += 10;
@@ -2547,8 +2752,12 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         DisplayClearedForHandoff(State) && !State.Error.IsEmpty() &&
         Read(Boundary.Replace(TEXT("decision_option"), TEXT("unrelated"))) &&
         DisplayClearedForHandoff(State) && !State.Error.IsEmpty())) { return false; }
-    return Test.TestTrue(TEXT("Movement / authenticated Shooting handback restores the board without commands"),
-        Read(Boundary) && State.Error.IsEmpty() && State.ViewerPlayerId == Shooting.Viewer() &&
+    if (!Read(Boundary)) { return false; }
+    const auto Shot = State.SetupPrompt(true, false);
+    return Test.TestTrue(TEXT("Movement / authenticated Shooting handback shows the issued unit without commands"),
+        State.Error.IsEmpty() && State.ViewerPlayerId == Shooting.Viewer() && Shot &&
+        FString(Shot->Title) == TEXT("Shooting") && FString(Shot->Detail).Contains(MoveScouts) &&
+        FString(Shot->Detail).Contains(TEXT("Scouts")) && FString(Shot->Detail).Contains(TEXT("Complete Shooting Phase")) &&
         State.ProjectionRevision == Shooting.Revision && State.Models.Num() == 10 && NoActions(State) &&
         !State.FixedMovementOffer && State.Options.IsEmpty() &&
         !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; }));
@@ -10157,11 +10366,6 @@ bool FLiveCoreFixedMovementViews495Test::RunTest(const FString&)
     return true;
 }
 
-namespace LiveCoreOverwatchTest
-{
-FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
-}
-
 namespace Profile495Tests
 {
 enum class EHold { Pair, DeepOnly, VehicleOnly, DeepAction, VehicleAction, Overwatch, Shooting, DrawB, FirstUnit, ScoutAction };
@@ -10315,18 +10519,7 @@ static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int3
     }
     else if (Stage == EHold::Overwatch)
     {
-        TSharedPtr<FJsonObject> Reaction;
-        const auto ControlBody = LiveCoreOverwatchTest::Projection(Test, Control.Id, Control.Game)
-            .Replace(TEXT("viewer-B:Rx.41"), HoldAlias(Stage))
-            .Replace(TEXT("window-1"), TEXT("view-window-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
-        if (!Wire::ParseObject(ControlBody, Reaction, Error)) { return {}; }
-        const auto Source = Reaction->GetObjectField(TEXT("projection"));
-        for (const TCHAR* Key : {TEXT("pending_decision"), TEXT("pending_proposal")})
-        { View->SetObjectField(Key, Source->GetObjectField(Key)); }
-        auto Ref = MakeShared<FJsonObject>();
-        Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
-        Ref->SetStringField(TEXT("reference_id"), TEXT("submit_parameterized_payload"));
-        Board->SetArrayField(TEXT("legal_candidate_refs"), {MakeShared<FJsonValueObject>(Ref)});
+        if (!AddOverwatch(Test, Control, View, HoldAlias(Stage), TEXT('a'), TEXT('e'))) { return {}; }
     }
     else if (HoldAction(Stage))
     {

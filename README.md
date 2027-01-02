@@ -10,6 +10,8 @@ Selecting **Advance** sends the choice to Core immediately. Check the settled ro
 
 For either path action, set a destination in inches and facing for each model. Use **Pick end** or enter coordinates. Add optional waypoints in travel order for circular bases. Review the paths, edit as needed, then confirm once. Core checks the move. If it records a violation and issues a new request, check the message and review fresh paths. If the outcome is unknown, reconcile before trying another move. Handing off clears the draft.
 
+To leave a unit in reserve, select the unit and choose **Remain Stationary** if Core offers it. If [Fire Overwatch](docs/plans/unreal-migration-plan.md#p2-exit--from-movement-to-the-first-shooting-choice-on-496) interrupts Movement, hand off to the indicated player. **Decline Fire Overwatch** passes the opportunity immediately without spending CP. This preview only supports declining. Refresh and hand off as prompted. The first Shooting choices are read-only.
+
 On 49.6.0 the acting player can choose a Tactical mission to replace or decline when offered. New Orders shows the base CP cost. Check the returned balance and card history for the outcome. Core can advance directly to Movement. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
