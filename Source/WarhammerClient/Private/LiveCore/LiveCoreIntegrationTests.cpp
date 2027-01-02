@@ -8,12 +8,12 @@
 #include "Http.h"
 #include "Misc/AutomationTest.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
-#if WITH_EDITOR
-#include "LiveCore/LiveCoreShootingReview.h"
-#include "LiveCore/LiveCoreStratagemReview.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#if WITH_EDITOR
+#include "LiveCore/LiveCoreShootingReview.h"
+#include "LiveCore/LiveCoreStratagemReview.h"
 #include "Misc/CommandLine.h"
 #endif
 
@@ -469,10 +469,70 @@ constexpr TCHAR Deep[] = TEXT("declare_deep_strike:army-alpha:deep-strike-unit")
 constexpr TCHAR Strategic[] = TEXT("declare_strategic_reserves:army-alpha:strategic-reserve-unit");
 constexpr TCHAR ScoutChoice[] = TEXT("deploy:army-beta:scout-redeploy-unit");
 constexpr TCHAR Draw[] = TEXT("draw");
+constexpr TCHAR Normal[] = TEXT("normal_move");
 bool Same(const FString& Value, const FString& Expected);
 bool NoChoice(const FLiveCoreState& View);
 bool Waiting(const FLiveCoreState& View, bool bFormations);
 bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic, bool bAfterDeep = false);
+
+// Check the actual submission independently of the encoder. Every path starts
+// on the delivered board, with just the reviewed intermediate and final poses.
+bool NormalWire(const FString& Body, const FString& CommandId, const FLiveCoreDeploymentRequest& Path,
+    const TArray<FLiveCoreDeploymentPose>& Reviewed)
+{
+    namespace Wire = Warhammer::Migration::E01;
+    Wire::FCommandEnvelope Sent;
+    Wire::FReadError Error;
+    if (!Wire::ReadCommandEnvelope(Body, Sent, Error, Wire::EWireProfile::Contract49) ||
+        !Same(Sent.CommandId, CommandId) || !Same(Sent.SessionId, Path.SessionId) ||
+        Sent.ExpectedSessionRevision != Path.Revision || !Sent.RequestId || !Same(*Sent.RequestId, Path.RequestId) ||
+        !Sent.ResultId || !Same(*Sent.ResultId, CommandId + TEXT("-result")) ||
+        !Same(Sent.SubmissionKind, TEXT("parameterized_payload"))) { return false; }
+    const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Witness = Payload->GetObjectField(TEXT("witness"));
+    using FValues = TArray<TSharedPtr<FJsonValue>>;
+    const FValues* Paths = nullptr;
+    if (Payload->Values.Num() != 6 || !Same(Payload->GetStringField(TEXT("proposal_request_id")), Path.RequestId) ||
+        !Same(Payload->GetStringField(TEXT("proposal_kind")), Normal) ||
+        !Same(Payload->GetStringField(TEXT("unit_instance_id")), Path.UnitId) ||
+        !Same(Payload->GetStringField(TEXT("movement_phase_action")), Normal) ||
+        !Same(Payload->GetStringField(TEXT("movement_mode")), TEXT("normal")) ||
+        !Witness || Witness->Values.Num() != 1 || !Witness->TryGetArrayField(TEXT("model_paths"), Paths) ||
+        !Paths || Paths->IsEmpty() || Paths->Num() != Path.Members.Num() || Reviewed.Num() != Path.Members.Num()) { return false; }
+    const auto IsPose = [](const TSharedPtr<FJsonValue>& Value, FVector2D Point, double FacingDegrees)
+    {
+        if (!Value || Value->Type != EJson::Object) { return false; }
+        const auto Pose = Value->AsObject();
+        if (!Pose || Pose->Values.Num() != 2) { return false; }
+        const auto Position = Pose->GetObjectField(TEXT("position"));
+        const auto Facing = Pose->GetObjectField(TEXT("facing"));
+        return Position && Facing && Position->Values.Num() == 3 && Facing->Values.Num() == 1 &&
+            Position->HasTypedField<EJson::Number>(TEXT("x")) && Position->HasTypedField<EJson::Number>(TEXT("y")) &&
+            Position->HasTypedField<EJson::Number>(TEXT("z")) && Facing->HasTypedField<EJson::Number>(TEXT("degrees")) &&
+            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("x")), Point.X, 1.e-9) &&
+            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("y")), Point.Y, 1.e-9) &&
+            Position->GetNumberField(TEXT("z")) == 0 && Facing->GetNumberField(TEXT("degrees")) == FacingDegrees;
+    };
+    for (int32 Row = 0; Row < Paths->Num(); ++Row)
+    {
+        if (!(*Paths)[Row] || (*Paths)[Row]->Type != EJson::Object) { return false; }
+        const auto Entry = (*Paths)[Row]->AsObject();
+        const auto& Start = Path.Members[Row];
+        const auto& Endpoint = Reviewed[Row];
+        const FValues* Points = nullptr;
+        if (!Entry || Entry->Values.Num() != 2 || !Same(Start.ModelId, Endpoint.ModelId) ||
+            !Same(Entry->GetStringField(TEXT("model_id")), Endpoint.ModelId) ||
+            !Entry->TryGetArrayField(TEXT("poses"), Points) || !Points || Points->Num() != 2 + Endpoint.Waypoints.Num() ||
+            !IsPose((*Points)[0], Start.StartInches, Start.StartFacingDegrees) ||
+            !IsPose(Points->Last(), Endpoint.PositionInches, Endpoint.FacingDegrees)) { return false; }
+        for (int32 Via = 0; Via < Endpoint.Waypoints.Num(); ++Via)
+        {
+            const auto& Waypoint = Endpoint.Waypoints[Via];
+            if (!IsPose((*Points)[Via + 1], Waypoint.PositionInches, Waypoint.FacingDegrees)) { return false; }
+        }
+    }
+    return true;
+}
 
 // Both standard games use the same public titles. The actual pair varies with the game.
 static bool KnownTacticalTitle(const FString& Card)
@@ -519,7 +579,7 @@ static int32 MissionRow(int32 FixedRow, bool bPlayerB)
 enum class EDeploymentView
 {
     None, SelectB, PlacementB, SelectA, PlacementA, RedeployA, RedeployB, PrebattleA, PrebattleB, Movement, DrawA, DrawnMovement,
-    CardAction, TargetB
+    CardAction, TargetB, NormalPathA
 };
 constexpr TCHAR FinishRedeployment[] = TEXT("complete_redeploys");
 constexpr TCHAR FinishPrebattle[] = TEXT("complete_prebattle_actions");
@@ -529,6 +589,7 @@ constexpr TCHAR WhenDrawn[] = TEXT("resolve_tactical_secondary_when_drawn");
 constexpr TCHAR MoveUnit496[] = TEXT("select_movement_unit");
 constexpr TCHAR MoveAction496[] = TEXT("select_movement_action");
 constexpr TCHAR Stationary496[] = TEXT("remain_stationary");
+constexpr TCHAR Normal496[] = TEXT("normal_move");
 
 // Compare only the public kind across the two deliveries. An opaque prompt
 // never identifies which of A's private choices is pending.
@@ -669,8 +730,7 @@ struct FFiniteRequests496
         for (int32 Index = 0; Index < View.Options.Num(); ++Index)
         {
             const auto& Row = View.Options[Index];
-            // The client can display typed movement choices before it supports their editors.
-            const bool bEnabled = !Same(Type, MoveAction496) || Same(Row.Id, Stationary496);
+            const bool bEnabled = !Same(Type, MoveAction496) || Same(Row.Id, Stationary496) || Same(Row.Id, Normal496);
             if (Row.Id.IsEmpty() || Row.Label.IsEmpty() || Row.bAvailable != bEnabled ||
                 View.HasAvailableOption(Row.Id) != bEnabled || Row.ReserveFigures ||
                 (bNew ? Options.Contains(Row.Id) : !Same(Options[Index], Row.Id))) { return false; }
@@ -811,7 +871,8 @@ bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
     const bool bBetaPlaced = bDeployment && Deployment != EDeploymentView::SelectB && Deployment != EDeploymentView::PlacementB;
     const int32 Placed = bBetaPlaced ? 5 + AlphaPlaced : 0;
     const bool bChoosing = bPlayerB ? Deployment == EDeploymentView::SelectB : Deployment == EDeploymentView::SelectA;
-    const bool bEditing = bPlayerB ? Deployment == EDeploymentView::PlacementB : Deployment == EDeploymentView::PlacementA;
+    const bool bPath = !bPlayerB && Deployment == EDeploymentView::NormalPathA;
+    const bool bEditing = bPlayerB ? Deployment == EDeploymentView::PlacementB : Deployment == EDeploymentView::PlacementA || bPath;
     const bool bRedeploying = bPlayerB ? Deployment == EDeploymentView::RedeployB : Deployment == EDeploymentView::RedeployA;
     const bool bPrebattle = bPlayerB ? Deployment == EDeploymentView::PrebattleB : Deployment == EDeploymentView::PrebattleA;
     const bool bDrawing = !bPlayerB && Deployment == EDeploymentView::DrawA;
@@ -834,7 +895,7 @@ bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
         View.Deployment.IsSet() != bEditing ||
         View.FixedMovementOffer.IsValid() != bMoving || View.FixedShootingOffer || View.ScoutCoherencyOffer || View.Shooting || View.Melee ||
         View.OpeningScoutHit || View.OpeningScoutWound || View.OpeningScoutSave || View.OpeningScoutAttack != 0 ||
-        View.MovementOrder || View.BattleTurn.IsValid() != (bDrawing || bCardAction || bMoving) || View.FinalResult ||
+        View.MovementOrder || View.BattleTurn.IsValid() != (bDrawing || bCardAction || bMoving || bPath) || View.FinalResult ||
         View.Models.Num() != Placed || View.UnplacedModelCount != 14 - Placed ||
         !View.bHasPublicArmyRosters || View.PublicArmyRosters.Num() != 2) { return false; }
     const auto HasArmy = [&View, bDeployment](const TCHAR* Player, const TCHAR* Army, int32 Units)
@@ -954,7 +1015,7 @@ bool AlphaRows(const FLiveCoreState& View, bool bExpectDeep, bool bExpectVehicle
 // Share fresh opens and refreshes across games. Correct one pose for B in
 // RealSessionAction and one for A in ReopenSessionAction. A and then B
 // complete redeployment, then pre-battle, without moving. Exercise a reserve
-// action menu (0) and a deployed unit's stationary submission (1). Tactical A
+// action menu (0), then stationary Scouts and a vehicle path (1). Tactical A
 // draws once. Follow the issued card choices through the first Movement offer.
 struct FReserveRoute
 {
@@ -971,7 +1032,8 @@ struct FReserveRoute
         PassedB, RefreshBattleB, BattleA, RefreshBattleA, ReopenBattleA,
         DrawnA, RefreshDrawnA, DrawnB, RefreshDrawnB, ReturnDrawnA, ReopenDrawnA, ReopenDrawnB, ResumeDrawnA,
         ResumeTargetB, TargetedB, RefreshTargetedB, TargetedA, RefreshTargetedA,
-        SelectedMoveA, StationaryA, RefreshStationaryA, WatchMoveB, ReturnMoveA
+        SelectedMoveA, StationaryA, RefreshStationaryA, WatchMoveB, ReturnMoveA,
+        SelectedVehicleA, ReviewPathA, RefreshPathA, MovedA, RefreshMovedA
     };
     EStep Step = EStep::Start;
     int32 Posts = 0, Metadata = 0, Projections = 0;
@@ -979,7 +1041,7 @@ struct FReserveRoute
     FString PreviousRequest, PreviousChoice, AlphaChoiceRequest;
     TSharedPtr<const FLiveCoreOpeningOffer> PreviousOffer;
     // Retain each review as an independent expectation for both public boards.
-    FDeploymentDraft Beta, Alpha;
+    FDeploymentDraft Beta, Alpha, VehiclePath;
     TArray<FDeploymentDraft> PlacedAlpha;
     TArray<FLiveCoreTerrainArea> OriginalAreas;
     TArray<FString> DrawnTitles;
@@ -1076,7 +1138,43 @@ struct FReserveRoute
             Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered && Draft.Poses.Num() == Count && Draft.Error.IsEmpty();
     }
 
-    static bool OnBoard(const FLiveCoreState& View, const FDeploymentDraft& Draft, int32 Slot)
+    bool ReviewVehiclePath(const FLiveCoreState& View)
+    {
+        using LiveCoreFormations495Integration::Same;
+        if (!View.Deployment || View.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment ||
+            View.OpeningButtonOffer() || !View.Options.IsEmpty() || !Same(View.RequestType, TEXT("submit_movement_proposal")) ||
+            !View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) ||
+            MoveRequestsA.Requests.Contains(View.RequestId)) { return false; }
+        const auto& Current = *View.Deployment;
+        if (Current.Action != ELiveCoreGroundAction::NormalMove || !Current.ScoutDelivery || Current.ArrivalMethods ||
+            !Current.HasPlacementContext() || !Current.SupportsWaypoints() || Current.Members.Num() != AlphaVehicle.Count ||
+            !Same(Current.PlayerId, View.ViewerPlayerId) || !Same(Current.ArmyId, TEXT("army-alpha")) ||
+            !Same(TEXT("deploy:") + Current.UnitId, AlphaVehicle.Id) || !Same(Current.RequestId, View.RequestId) ||
+            !Same(Current.SessionId, View.SessionId) || !Same(TEXT("session-") + Current.GameId, View.SessionId) ||
+            Current.Revision != View.ProjectionRevision || (VehiclePath.Offer &&
+                (Current.ScoutDelivery == VehiclePath.Offer->ScoutDelivery || !Current.Matches(*VehiclePath.Offer))))
+        { return false; }
+        const auto& Start = Current.Members[0];
+        const auto* Model = View.Models.FindByPredicate([&](const auto& Row) { return Same(Row.Id, Start.ModelId); });
+        if (!Model || !Same(Model->PlacedUnitId, Current.UnitId) || !Same(Model->OwnerPlayerId, Current.PlayerId) ||
+            Start.PlacedPoseDigest.IsEmpty() || Start.StartInches != FVector2D(3, 57) || Start.StartFacingDegrees != 0 ||
+            Model->PositionInches != FVector(Start.StartInches, 0) || Model->FacingDegrees != Start.StartFacingDegrees ||
+            Model->RadiusInches != Start.RadiusInches) { return false; }
+
+        // Enter an intermediate point as well as the endpoint in the ordinary ground editor.
+        FDeploymentRow Row{Start.ModelId, TEXT("4"), TEXT("57")};
+        Row.Waypoints.Add(Warhammer::LiveCore::FWaypointRow{TEXT("3.5"), TEXT("57")});
+        VehiclePath = FDeploymentDraft();
+        if (!VehiclePath.Review(Current, {Row}) || VehiclePath.Stage != FDeploymentDraft::EStage::Review ||
+            !VehiclePath.Offer || VehiclePath.Offer->ScoutDelivery != Current.ScoutDelivery ||
+            !VehiclePath.Offer->Matches(Current) || VehiclePath.PlacementChoice() != ELiveCorePlacementChoice::Offered ||
+            !VehiclePath.Error.IsEmpty() || VehiclePath.Poses.Num() != Current.Members.Num()) { return false; }
+        const auto& End = VehiclePath.Poses[0];
+        return Same(End.ModelId, Start.ModelId) && End.PositionInches == FVector2D(4, 57) && End.FacingDegrees == 0 &&
+            End.Waypoints.Num() == 1 && End.Waypoints[0].PositionInches == FVector2D(3.5, 57) && End.Waypoints[0].FacingDegrees == 0;
+    }
+
+    bool OnBoard(const FLiveCoreState& View, const FDeploymentDraft& Draft, int32 Slot) const
     {
         using LiveCoreFormations495Integration::Same;
         if (!Draft.Offer || Draft.Stage != FDeploymentDraft::EStage::Submitted ||
@@ -1087,13 +1185,16 @@ struct FReserveRoute
         {
             const auto& Pose = Draft.Poses[Index];
             const auto* Model = View.Models.FindByPredicate([&](const auto& Row) { return Same(Row.Id, Pose.ModelId); });
+            const auto* Moved = VehiclePath.Stage == FDeploymentDraft::EStage::Submitted ?
+                VehiclePath.Poses.FindByPredicate([&](const auto& Row) { return Same(Row.ModelId, Pose.ModelId); }) : nullptr;
+            const auto& Expected = Moved ? *Moved : Pose;
             const double Offset = 1.8 * (Index % 3);
             const FVector2D Input(3.0 + 8.0 * Slot + 1.8 * (Index / 3), bPlayerB ? 3.0 + Offset : 57.0 - Offset);
             if (!Model || !Same(Pose.ModelId, Offer.Members[Index].ModelId) || !Same(Model->OwnerPlayerId, Offer.PlayerId) ||
                 !Same(Model->PlacedUnitId, Offer.UnitId) || !Pose.PositionInches.Equals(Input, 1.e-9) ||
                 Pose.FacingDegrees != (bPlayerB ? 180.0 : 0.0) || !Pose.Waypoints.IsEmpty() ||
                 Model->Rectangle || Model->Ellipse || Model->RadiusInches != Offer.Members[Index].RadiusInches ||
-                Model->FacingDegrees != Pose.FacingDegrees || !Model->PositionInches.Equals(FVector(Pose.PositionInches, 0), 1.e-9))
+                Model->FacingDegrees != Expected.FacingDegrees || !Model->PositionInches.Equals(FVector(Expected.PositionInches, 0), 1.e-9))
             { return false; }
         }
         return true;
@@ -1104,12 +1205,14 @@ struct FReserveRoute
         using namespace LiveCoreFormations495Integration;
         if (!Same(Prompt.Title, TEXT("Movement")) || !Prompt.Detail || !*Prompt.Detail) { return false; }
         if (bB) { return NoChoice(View) && !View.OpeningButtonOffer(); }
-        const bool bNew = MoveRequestsA.Requests.IsEmpty() || Step == EStep::SelectedMoveA || Step == EStep::StationaryA;
+        const bool bSelected = Step == EStep::SelectedMoveA || Step == EStep::SelectedVehicleA;
+        const bool bNew = MoveRequestsA.Requests.IsEmpty() || bSelected || Step == EStep::StationaryA || Step == EStep::MovedA;
         if (!View.FixedMovementOffer || View.OpeningButtonOffer() != View.FixedMovementOffer ||
             View.FixedMovementOffer == PreviousOffer || CardRequestsA.Requests.Contains(View.RequestId) ||
+            (VehiclePath.Offer && Same(View.RequestId, VehiclePath.Offer->RequestId)) ||
             !MoveRequestsA.Matches(View, bNew)) { return false; }
         if (Same(View.RequestType, MoveAction496)) { return MovementPosts != 0; }
-        if (!Same(View.RequestType, MoveUnit496) || Step == EStep::SelectedMoveA) { return false; }
+        if (!Same(View.RequestType, MoveUnit496) || bSelected) { return false; }
         for (const auto& Row : View.Options)
         {
             if (!Row.OfferedUnit || Row.OfferedUnit->ModelIds.IsEmpty()) { return false; }
@@ -1214,7 +1317,8 @@ struct FReserveRoute
             Step = Next;
             ++Posts;
             ++Projections;
-            const bool bMove = Next == EStep::SelectedMoveA || Next == EStep::StationaryA;
+            const bool bMove = Next == EStep::SelectedMoveA || Next == EStep::StationaryA ||
+                Next == EStep::SelectedVehicleA || Next == EStep::ReviewPathA;
             if (bMove) { ++MovementPosts; }
             Client->SubmitOption(Choice, PreviousOffer);
             if (bMove || Next == EStep::DrawnA || Next == EStep::TargetedB) { Client->SubmitOption(Choice, PreviousOffer); }
@@ -1228,6 +1332,27 @@ struct FReserveRoute
                     FLiveCoreSessionIntegrationTestAccess::PendingFinite496(*Client,
                         bActorB ? TEXT("player-b") : TEXT("player-a"), Before, PreviousRequest, Choice)))
             { return Stop(); }
+            return false;
+        };
+        const auto SubmitReview = [&](EStep Next, FDeploymentDraft& Draft, bool bInvalid)
+        {
+            const auto& Offer = *Draft.Offer;
+            const auto& Poses = Draft.Poses;
+            PreviousRequest = Offer.RequestId;
+            Before = Offer.Revision;
+            Step = Next;
+            Draft.Stage = FDeploymentDraft::EStage::Submitted;
+            ++Posts;
+            if (Offer.IsNormalMove()) { ++MovementPosts; }
+            if (!bInvalid) { ++Projections; }
+            FString Id, Body;
+            if (!Test.TestTrue(TEXT("Confirm sends one new player command with every reviewed pose and retires the editor"),
+                Client->SubmitDeployment(Offer, Poses) && View.bBusy && Cleared() && Network.Matches(View, Posts) &&
+                FLiveCoreSessionIntegrationTestAccess::PendingPlacement(*Client, Offer, Poses, Id, Body) &&
+                (!Offer.IsNormalMove() || NormalWire(Body, Id, Offer, Poses)) &&
+                !Same(Id, InvalidId) && !Same(Body, InvalidBody) && !Client->SubmitDeployment(Offer, Poses)))
+            { return Stop(); }
+            if (bInvalid) { InvalidId = MoveTemp(Id); InvalidBody = MoveTemp(Body); }
             return false;
         };
         if (!Active())
@@ -1268,6 +1393,8 @@ struct FReserveRoute
             return false;
         }
         const bool bStationary = Step == EStep::StationaryA || Step == EStep::RefreshStationaryA;
+        const bool bPath = Step == EStep::ReviewPathA || Step == EStep::RefreshPathA;
+        const bool bMoved = Step == EStep::MovedA || Step == EStep::RefreshMovedA;
         const bool bReceipt = Step == EStep::HiddenB || Step == EStep::RemainingA || Step == EStep::DeployA ||
             Step == EStep::PlacementB || Step == EStep::PlacedB || Step == EStep::RefreshPlacedB ||
             Step == EStep::SelectedA || Step == EStep::RefreshSelectedA ||
@@ -1275,11 +1402,12 @@ struct FReserveRoute
             Step == EStep::CompletedA || Step == EStep::CompletedB ||
             Step == EStep::PassedA || Step == EStep::PassedB || Step == EStep::RefreshBattleB ||
             Step == EStep::DrawnA || Step == EStep::RefreshDrawnA ||
-            Step == EStep::TargetedB || Step == EStep::RefreshTargetedB || Step == EStep::SelectedMoveA || bStationary;
-        // Include each pair of consecutive commands by A before the next handoff.
-        const bool bConsecutive = bStationary || (Step == EStep::DeployA && bCorrectB) ||
+            Step == EStep::TargetedB || Step == EStep::RefreshTargetedB || Step == EStep::SelectedMoveA || bStationary ||
+            Step == EStep::SelectedVehicleA || bPath || bMoved;
+        // Count consecutive commands on the same local viewer through refresh, up to the next handoff.
+        const bool bConsecutive = bStationary || bPath || (Step == EStep::DeployA && bCorrectB) ||
             (Step == EStep::SelectedA && bCompleteNow && PlacedAlpha.Num() == 2);
-        const int32 Accepted = bReceipt ? (bConsecutive ? 2 : 1) : 0;
+        const int32 Accepted = bMoved ? 3 : bReceipt ? (bConsecutive ? 2 : 1) : 0;
         if (!Test.TestTrue(TEXT("Each read and command matches this viewer's expected requests and receipt"),
             Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections &&
             View.AcceptedActionCount == Accepted && View.bLastCommandHasOutcome == bReceipt &&
@@ -1350,7 +1478,7 @@ struct FReserveRoute
         const bool bPrivateCard = CardView == ECardView::PrivateA;
         const bool bOrders = CardView == ECardView::Orders;
         const bool bReplacement = CardView == ECardView::Replacement;
-        const auto Deployment = bTarget ? EDeploymentView::TargetB :
+        const auto Deployment = bPath ? EDeploymentView::NormalPathA : bTarget ? EDeploymentView::TargetB :
             bPrivateCard || bOrders || bReplacement ? EDeploymentView::CardAction :
             bDrawn ? EDeploymentView::DrawnMovement : bBattle && bTacticalA ? EDeploymentView::DrawA :
             bBattle ? EDeploymentView::Movement : bPrebattleB ? EDeploymentView::PrebattleB :
@@ -1374,7 +1502,7 @@ struct FReserveRoute
                 bPrebattle ? TEXT("setup / resolve_prebattle_actions") :
                 Remaining == 0 ? TEXT("setup / redeploy_units") : TEXT("setup / deploy_armies");
             if (!Test.TestTrue(TEXT("Count each selection, placement, rejection, replay, completion, Tactical and Movement command"),
-                Same(View.Phase, Phase) && Prompt &&
+                Same(View.Phase, Phase) && (bPath || Prompt) &&
                 Posts == (bCompleteNow ? 3 : 4) + (bSelecting ? 0 : 1) + (bPlaced ? 1 : 0) +
                     2 * PlacedAlpha.Num() + (bSelectedA ? 1 : 0) + Rejected + Completions + (bDrawn ? 1 : 0) +
                     Kept + int32(bTargeted) + int32(bBeaconSelected) + GuardAnswers.Num() + Declined + MovementPosts))
@@ -1418,6 +1546,7 @@ struct FReserveRoute
                 (bChoosingA || View.RedeployOffer || View.PrebattleOffer || View.OpeningDrawOffer || View.OpeningKeepOffer ||
                     View.FixedMovementOffer || (!LiveButton && View.Options.IsEmpty())) &&
                 (!Beta.Offer || !Client->SubmitDeployment(*Beta.Offer, Beta.Poses)) &&
+                (!VehiclePath.Offer || !Client->SubmitDeployment(*VehiclePath.Offer, VehiclePath.Poses)) &&
                 (!Alpha.Offer || !Client->SubmitDeployment(*Alpha.Offer, Alpha.Poses)) && !View.bBusy &&
                 (Recovered() ? Same(View.Error, Diagnostic) && !View.bUnknown &&
                     Same(View.LastOutcomeCode, TEXT("proposal_invalid")) : View.Error.IsEmpty()) &&
@@ -1432,7 +1561,8 @@ struct FReserveRoute
                     Step == EStep::CompletedB || Step == EStep::PrebattleA ||
                     Step == EStep::PassedA || Step == EStep::PrebattleB ||
                     Step == EStep::PassedB || Step == EStep::BattleA || Step == EStep::SelectedMoveA ||
-                    Step == EStep::StationaryA || Step == EStep::WatchMoveB;
+                    Step == EStep::StationaryA || Step == EStep::WatchMoveB || Step == EStep::SelectedVehicleA ||
+                    Step == EStep::ReviewPathA || Step == EStep::MovedA;
                 // Successive masked deliveries can show changed cards at the
                 // same visible revision. B already saw its own Target receipt.
                 const bool bSawTacticalCommand = Step == EStep::DrawnA || Step == EStep::TargetedB ||
@@ -1451,7 +1581,7 @@ struct FReserveRoute
                         !View.bBusy && Network.Matches(View, Posts) && Network.Metadata == Metadata &&
                         Network.Projections == Projections)) { return Stop(); }
                 }
-                if (!Test.TestTrue(TEXT("Each board preserves the original areas, B's five Scouts and every accepted pose for A"),
+                if (!Test.TestTrue(TEXT("Each board preserves the original areas, B's five Scouts and the latest accepted poses for A"),
                     SameAreas(View) && OnBoard(View, Beta, 0) &&
                     (!bReceipt || Same(View.LastOutcomeCode, TEXT("command_committed"))) &&
                     (bSawTacticalCommand ? View.SessionRevision > BoardRevision :
@@ -1565,6 +1695,13 @@ struct FReserveRoute
                 }
                 if (bBattle)
                 {
+                    if (bPath)
+                    {
+                        if (!Test.TestTrue(TEXT("A reviews the vehicle's issued path on a fresh delivery without a POST"),
+                            ReviewVehiclePath(View) && !View.bBusy && Network.Matches(View, Posts))) { return Stop(); }
+                        if (Step == EStep::ReviewPathA) { return Refresh(EStep::RefreshPathA); }
+                        return SubmitReview(EStep::MovedA, VehiclePath, false);
+                    }
                     if (bAtMovement && !Test.TestTrue(TEXT("Only the Movement actor receives a fresh binding and the issued rows"),
                         MovementRows(View, Prompt.GetValue(), bB))) { return Stop(); }
                     if (bDrawn)
@@ -1728,16 +1865,17 @@ struct FReserveRoute
                         PreviousOffer = LiveButton;
                         PreviousChoice = Probe;
                         if (Step == EStep::BattleA && bStrategicFirst) { return Refresh(EStep::RefreshBattleA); }
-                        if (Step == EStep::BattleA || Step == EStep::RefreshBattleA)
+                        const bool bSelectVehicle = Step == EStep::ReturnMoveA && bCorrectB && !VehiclePath.Offer;
+                        if (Step == EStep::BattleA || Step == EStep::RefreshBattleA || bSelectVehicle)
                         {
-                            const auto& Fixture = bStrategicFirst ? AlphaVehicle : AlphaScouts;
+                            const auto& Fixture = bStrategicFirst || bSelectVehicle ? AlphaVehicle : AlphaScouts;
                             const auto* Issued = View.Options.FindByPredicate([&](const auto& Row)
                                 { return Same(TEXT("deploy:") + Row.Id, Fixture.Id); });
                             if (!Test.TestTrue(TEXT("Choose an issued reserve or deployed unit by ID and verify its location"),
                                 Issued && Issued->OfferedUnit && Issued->OfferedUnit->Location ==
                                     (bStrategicFirst ? ELiveCoreUnitLocation::Reserve : ELiveCoreUnitLocation::Battlefield)))
                             { return Stop(); }
-                            return Submit(EStep::SelectedMoveA, *Issued->Id);
+                            return Submit(bSelectVehicle ? EStep::SelectedVehicleA : EStep::SelectedMoveA, *Issued->Id);
                         }
                         if (Step == EStep::SelectedMoveA && bCorrectB)
                         {
@@ -1746,10 +1884,12 @@ struct FReserveRoute
                             return Submit(EStep::StationaryA, Stationary496);
                         }
                         if (Step == EStep::StationaryA) { return Refresh(EStep::RefreshStationaryA); }
+                        if (Step == EStep::SelectedVehicleA) { return Submit(EStep::ReviewPathA, Normal496); }
+                        if (Step == EStep::MovedA) { return Refresh(EStep::RefreshMovedA); }
                         if (Step != EStep::ReturnMoveA) { return Handoff(EStep::WatchMoveB, TEXT("player-b")); }
                     }
                     const int32 ExpectedAccepted = bCompleteNow ?
-                        16 + CardRequestsA.Requests.Num() + CardRequestsB.Requests.Num() : bCorrectB ? 16 : 13;
+                        16 + CardRequestsA.Requests.Num() + CardRequestsB.Requests.Num() : bCorrectB ? 19 : 13;
                     Client->Shutdown();
                     if (Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
@@ -1861,22 +2001,8 @@ struct FReserveRoute
             if (Step == EStep::SelectedA && bCorrectB && PlacedAlpha.IsEmpty()) { return Refresh(EStep::RefreshSelectedA); }
             if (Step == EStep::SelectedA || Step == EStep::RefreshSelectedA)
             { return Handoff(EStep::BSeesSelection, TEXT("player-b")); }
-            const auto& Offer = *Draft.Offer;
-            const auto& Poses = Draft.Poses;
-            PreviousRequest = Offer.RequestId;
-            Before = Offer.Revision;
-            Step = bB ? (bInvalid ? EStep::LockedB : EStep::PlacedB) : (bInvalid ? EStep::LockedA : EStep::AlphaPlaced);
-            Draft.Stage = FDeploymentDraft::EStage::Submitted;
-            ++Posts;
-            if (!bInvalid) { ++Projections; }
-            FString Id, Body;
-            if (!Test.TestTrue(TEXT("Confirm sends one new player command with every reviewed pose and retires the editor"),
-                Client->SubmitDeployment(Offer, Poses) && View.bBusy && Cleared() && Network.Matches(View, Posts) &&
-                FLiveCoreSessionIntegrationTestAccess::PendingPlacement(*Client, Offer, Poses, Id, Body) &&
-                !Same(Id, InvalidId) && !Same(Body, InvalidBody) && !Client->SubmitDeployment(Offer, Poses)))
-            { return Stop(); }
-            if (bInvalid) { InvalidId = MoveTemp(Id); InvalidBody = MoveTemp(Body); }
-            return false;
+            const auto Next = bB ? (bInvalid ? EStep::LockedB : EStep::PlacedB) : (bInvalid ? EStep::LockedA : EStep::AlphaPlaced);
+            return SubmitReview(Next, Draft, bInvalid);
         }
         if (bB)
         {
@@ -2694,7 +2820,6 @@ constexpr TCHAR MoveDeep[] = TEXT("army-alpha:deep-strike-unit");
 constexpr TCHAR MoveVehicle[] = TEXT("army-alpha:strategic-reserve-unit");
 constexpr TCHAR VehicleModel[] = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
 constexpr TCHAR Stay[] = TEXT("remain_stationary");
-constexpr TCHAR Normal[] = TEXT("normal_move");
 constexpr TCHAR Ingress[] = TEXT("ingress");
 constexpr TCHAR EndShooting[] = TEXT("complete_shooting_phase");
 constexpr TCHAR ShootNormal[] = TEXT("normal");
@@ -3375,58 +3500,6 @@ bool RejectionReceipt(const FLiveCoreState& View, bool bArrival)
         View.Error.Contains(bArrival ? TEXT("strategic_reserves_edge_distance") :
             TEXT("movement_distance_exceeded [witness]"), ESearchCase::CaseSensitive) &&
         !View.bUnknown && !View.bCanReconcile && View.AcceptedActionCount == 0;
-}
-
-// Check the actual submission independently of the encoder. Every path starts
-// on the delivered board, with just the reviewed intermediate and final poses.
-bool NormalWire(const FString& Body, const FString& CommandId, const FLiveCoreDeploymentRequest& Path,
-    const TArray<FLiveCoreDeploymentPose>& Reviewed)
-{
-    namespace Wire = Warhammer::Migration::E01;
-    Wire::FCommandEnvelope Sent;
-    Wire::FReadError Error;
-    if (!Wire::ReadCommandEnvelope(Body, Sent, Error, Wire::EWireProfile::Contract49) ||
-        !Same(Sent.CommandId, CommandId) || !Same(Sent.SessionId, Path.SessionId) ||
-        Sent.ExpectedSessionRevision != Path.Revision || !Sent.RequestId || !Same(*Sent.RequestId, Path.RequestId) ||
-        !Sent.ResultId || !Same(*Sent.ResultId, CommandId + TEXT("-result")) ||
-        !Same(Sent.SubmissionKind, TEXT("parameterized_payload"))) { return false; }
-    const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
-    const auto Witness = Payload->GetObjectField(TEXT("witness"));
-    using FValues = TArray<TSharedPtr<FJsonValue>>;
-    const FValues* Paths = nullptr;
-    if (Payload->Values.Num() != 6 || !Same(Payload->GetStringField(TEXT("proposal_request_id")), Path.RequestId) ||
-        !Same(Payload->GetStringField(TEXT("proposal_kind")), Normal) ||
-        !Same(Payload->GetStringField(TEXT("unit_instance_id")), Path.UnitId) ||
-        !Same(Payload->GetStringField(TEXT("movement_phase_action")), Normal) ||
-        !Same(Payload->GetStringField(TEXT("movement_mode")), TEXT("normal")) ||
-        !Witness || Witness->Values.Num() != 1 || !Witness->TryGetArrayField(TEXT("model_paths"), Paths) ||
-        !Paths || Paths->Num() != 5 || Path.Members.Num() != 5 || Reviewed.Num() != 5) { return false; }
-    const auto IsPose = [FacingDegrees = Same(Path.PlayerId, B) ? 180.0 : 0.0](const TSharedPtr<FJsonValue>& Value, FVector2D Point)
-    {
-        if (!Value || Value->Type != EJson::Object) { return false; }
-        const auto Pose = Value->AsObject();
-        if (!Pose || Pose->Values.Num() != 2) { return false; }
-        const auto Position = Pose->GetObjectField(TEXT("position"));
-        const auto Facing = Pose->GetObjectField(TEXT("facing"));
-        return Position && Facing && Position->Values.Num() == 3 && Facing->Values.Num() == 1 &&
-            Position->HasTypedField<EJson::Number>(TEXT("x")) && Position->HasTypedField<EJson::Number>(TEXT("y")) &&
-            Position->HasTypedField<EJson::Number>(TEXT("z")) && Facing->HasTypedField<EJson::Number>(TEXT("degrees")) &&
-            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("x")), Point.X, 1.e-9) &&
-            FMath::IsNearlyEqual(Position->GetNumberField(TEXT("y")), Point.Y, 1.e-9) &&
-            Position->GetNumberField(TEXT("z")) == 0 && Facing->GetNumberField(TEXT("degrees")) == FacingDegrees;
-    };
-    for (int32 Row = 0; Row < Paths->Num(); ++Row)
-    {
-        if (!(*Paths)[Row] || (*Paths)[Row]->Type != EJson::Object) { return false; }
-        const auto Entry = (*Paths)[Row]->AsObject();
-        const auto& Endpoint = Reviewed[Row];
-        const FValues* Points = nullptr;
-        if (!Entry || Entry->Values.Num() != 2 || !Same(Entry->GetStringField(TEXT("model_id")), Endpoint.ModelId) ||
-            !Entry->TryGetArrayField(TEXT("poses"), Points) || !Points || Points->Num() != 2 + Endpoint.Waypoints.Num() ||
-            !IsPose((*Points)[0], Path.Members[Row].StartInches) || !IsPose(Points->Last(), Endpoint.PositionInches) ||
-            (!Endpoint.Waypoints.IsEmpty() && !IsPose((*Points)[1], Endpoint.Waypoints[0].PositionInches))) { return false; }
-    }
-    return true;
 }
 
 // Check the ordinary, unpaid placement independently of the command writer.

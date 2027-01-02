@@ -378,8 +378,15 @@ bool FLiveCoreNormalOfferTest::RunTest(const FString& Parameters)
     Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"reserves")"));
     Block(TEXT(R"("unit_instance_id":"unit-1","rules_unit_instance_id")"), TEXT(R"("unit_instance_id":"attached","rules_unit_instance_id")"));
     Block(TEXT(R"("rules_unit_instance_id":"unit-1")"), TEXT(R"("rules_unit_instance_id":null)"));
-    TestTrue(TEXT("No empty or partial inventory"), Read(LiveCoreDeploymentTest::NormalProjection(0)) && !State.Deployment.IsSet() &&
-        Read(LiveCoreDeploymentTest::NormalProjection(6)) && !State.Deployment.IsSet());
+    TestTrue(TEXT("No empty inventory"), Read(LiveCoreDeploymentTest::NormalProjection(0)) && !State.Deployment.IsSet());
+    for (int32 Count : {1, 6, 12})
+    {
+        if (!TestTrue(FString::Printf(TEXT("Normal Move retains all %d models"), Count),
+            Read(LiveCoreDeploymentTest::NormalProjection(Count)) && State.Deployment &&
+            State.Deployment->Members.Num() == Count &&
+            State.Deployment->Members.Last().ModelId == FString::Printf(TEXT("model-%d"), Count)))
+        { return false; }
+    }
 
     const FString Row = TEXT(R"("state":"placed")");
     const int32 At = Original.Find(Row, ESearchCase::CaseSensitive);

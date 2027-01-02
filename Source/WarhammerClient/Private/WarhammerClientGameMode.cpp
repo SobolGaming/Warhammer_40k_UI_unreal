@@ -263,10 +263,10 @@ struct FLiveCoreScene
             if (Draft.Offer->IsPathMove())
             {
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
-                // Short vehicle and Ranger paths can fit entirely under the destination.
+                // Even a complete path can fit inside the destination marker on a short move.
                 // Raise the advisory line above the pink marker (top at 2.1 cm).
                 const double LiftCm = (Member.Rectangle.IsSet() || Member.Ellipse.IsSet() ||
-                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsBattleFocusMove()) ? 2.2 : 0.0;
+                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsNormalMove()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
@@ -917,7 +917,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike and Strategic Reserves support up to five models on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Both also support one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. On Core 49.4.0 a single rectangular vehicle can commit to one or both of two reachable enemies. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move supports ordinary ground models with circular bases. Advance supports up to five. Both also support one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. On Core 49.4.0 a single rectangular vehicle can commit to one or both of two reachable enemies. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -1135,7 +1135,7 @@ public:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRectangularNormalMove())
                             { return FText::FromString(TEXT("Normal Move\nPick or enter a destination in inches and facing in degrees. Core checks the direct ground path for this rectangular model.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
-                            { return FText::FromString(TEXT("Normal Move\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0. Core checks the paths.")); }
+                            { return FText::FromString(TEXT("Normal Move\nPick or type each destination in inches and set facing in degrees. Add optional waypoints before each destination. All points use Z 0. Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutReserveSetup())
                             { return FText::FromString(TEXT("Place each Scout from Strategic Reserves in your deployment zone. Pick or enter X/Y in inches and set facing in degrees. Core checks the placement.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutMove())
@@ -3913,7 +3913,7 @@ private:
         if (!CurrentRow(Index, Version) || !State().Deployment->SupportsWaypoints()) { return FReply::Handled(); }
         auto Rows = ReadRows();
         auto& Points = Rows[Index].Waypoints;
-        if (Remove == INDEX_NONE && Points.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
+        if (Remove == INDEX_NONE && State().Deployment->SupportsWaypointIndex(Points.Num()))
         {
             Points.AddDefaulted_GetRef().Facing = FString::Printf(TEXT("%.17g"),
                 State().Deployment->Members[Index].StartFacingDegrees);
@@ -4016,7 +4016,7 @@ private:
                 [SNew(STextBlock).Text(FText::FromString(TEXT("Destination")))]
                 + SHorizontalBox::Slot().AutoWidth()
                 [SNew(SButton).Visibility(Offer.SupportsWaypoints() ? Controls : EVisibility::Collapsed).Text(FText::FromString(TEXT("+ Add waypoint")))
-                    .IsEnabled(Row.Waypoints.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
+                    .IsEnabled(Offer.SupportsWaypointIndex(Row.Waypoints.Num()))
                     .OnClicked(this, &SLiveCorePanel::ChangeWaypoints, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]];
         }
         AddPoint(*Body, {Row.X, Row.Y, Row.Facing}, Fields ? &Fields->End : nullptr, false);

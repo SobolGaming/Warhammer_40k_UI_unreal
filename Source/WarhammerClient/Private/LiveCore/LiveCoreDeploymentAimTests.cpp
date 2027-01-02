@@ -1,6 +1,8 @@
 #include "LiveCore/LiveCoreDeploymentAim.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Misc/AutomationTest.h"
 #include <limits>
@@ -381,15 +383,30 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalAimTest, "Warhammer.LiveCore.Uni
 bool FLiveCoreNormalAimTest::RunTest(const FString& Parameters)
 {
     using namespace Warhammer::LiveCore;
+    namespace Boundary = Warhammer::Migration::E01;
     auto State = AimState();
     auto& Offer = *State.Deployment;
     Offer.Action = ELiveCoreGroundAction::NormalMove;
     Offer.SourceRuleId.Reset();
     Offer.RulesetHash.Reset();
     State.RequestType = Offer.DecisionType();
+    Offer.Members.Add(FLiveCoreDeploymentMember{TEXT("Sixth"), 0.75});
     for (auto& Member : Offer.Members) { Member.PlacedPoseDigest = TEXT("original"); }
     FDeploymentAim Aim;
     auto Rows = AimRows();
+    Rows.Add(FDeploymentRow{TEXT("Sixth"), TEXT("12"), TEXT("3"), TEXT("90")});
+    for (int32 Index = 1; Index <= 9; ++Index)
+    {
+        Rows.Last().Waypoints.Add(FWaypointRow{FString::FromInt(Index), TEXT("3"), TEXT("45")});
+    }
+    const int32 LastModel = Rows.Num() - 1;
+    const int32 LastVia = Rows.Last().Waypoints.Num() - 1;
+    if (!TestTrue(TEXT("Aim only at a current model and existing waypoint"),
+        !Aim.Arm(State, -1) && !Aim.Arm(State, LastModel, -2) &&
+        Aim.Arm(State, LastModel, LastVia + 1) && !Aim.Apply(State, FVector2D(10, 3), Rows) &&
+        Aim.Arm(State, LastModel, LastVia) && Aim.Apply(State, FVector2D(10, 3), Rows) &&
+        Rows.Last().Waypoints.Last().X == TEXT("10.000") && Rows.Last().X == TEXT("12")))
+    { return false; }
     Rows[1].Waypoints = {{TEXT(""), TEXT(""), TEXT("135")}};
     if (!TestTrue(TEXT("Pick waypoint then destination without changing facing"),
         Aim.Arm(State, 1, 0) && Aim.Apply(State, FVector2D(4, 50), Rows) &&
@@ -398,7 +415,26 @@ bool FLiveCoreNormalAimTest::RunTest(const FString& Parameters)
         Rows[1].Waypoints[0].Facing == TEXT("135") && Rows[1].X == TEXT("6.000") &&
         Rows[1].Y == TEXT("51.000") && Rows[1].Facing == TEXT("180"))) { return false; }
     FDeploymentDraft Draft;
+    Rows.Last().Waypoints.Last().Facing = TEXT("-1");
+    TestTrue(TEXT("Invalid facing on the last waypoint blocks the entire preview"),
+        !Draft.Review(Offer, Rows) && Draft.Poses.IsEmpty());
+    Rows.Last().Waypoints.Last().Facing = TEXT("45");
     if (!TestTrue(TEXT("Review Normal Move"), Draft.Review(Offer, Rows))) { return false; }
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Encode the complete reviewed route"), Boundary::ReadCommandEnvelope(
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Draft.Poses), Envelope, ReadError,
+        Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto& Paths = Payload->GetObjectField(TEXT("witness"))->GetArrayField(TEXT("model_paths"));
+    if (!TestEqual(TEXT("One path per model"), Paths.Num(), Rows.Num())) { return false; }
+    const auto LastPath = Paths.Last()->AsObject();
+    const auto& Poses = LastPath->GetArrayField(TEXT("poses"));
+    TestTrue(TEXT("Last path preserves the picked waypoint before the endpoint"),
+        LastPath->GetStringField(TEXT("model_id")) == Rows.Last().ModelId &&
+        Poses.Num() == Rows.Last().Waypoints.Num() + 2 &&
+        Poses[LastVia + 1]->AsObject()->GetObjectField(TEXT("position"))->GetNumberField(TEXT("x")) == 10 &&
+        Poses.Last()->AsObject()->GetObjectField(TEXT("position"))->GetNumberField(TEXT("x")) == 12);
     Draft.Stage = FDeploymentDraft::EStage::Submitted;
     State.bUnknown = true;
     Draft.OnSessionChanged(State);

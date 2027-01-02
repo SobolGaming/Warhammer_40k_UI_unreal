@@ -156,8 +156,7 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
         const FDeploymentRow& Row = Rows[Index];
         FLiveCoreDeploymentPose& Pose = Parsed.AddDefaulted_GetRef();
         Pose.ModelId = Row.ModelId;
-        if (Row.Waypoints.Num() > FLiveCoreDeploymentPose::MaxWaypoints ||
-            (!Current.SupportsWaypoints() && !Row.Waypoints.IsEmpty()))
+        if (!Current.AcceptsWaypointCount(Row.Waypoints.Num()))
         {
             Error = FString::Printf(TEXT("Unsupported waypoint list on row %d."), Index + 1);
             return false;
