@@ -175,6 +175,10 @@ struct FLiveCoreHand496
     TArray<FString> GuardChoices;
     // The opponent can remember only a choice this session submitted and Core acknowledged.
     FString TargetObjective;
+    // An actor may see a remote answer advance the game without learning
+    // the chosen objective. Keep only the witnessed IDs for later confirmation.
+    TArray<FString> UnconfirmedTargetIds;
+    bool bTargetResolved = false;
     bool HasCards() const { return !DrawSources.IsEmpty() || !DiscardedSources.IsEmpty(); }
     FString WindowId;
 
@@ -207,9 +211,9 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     {
         return FollowingHand ? TEXT("player-b") : TEXT("player-a");
     }
-    bool IsOpeningTarget() const
+    bool IsTarget(bool bFollowing) const
     {
-        return AfterDeployment == EAfterDeployment496::AfterDraw &&
+        return AfterDeployment == (bFollowing ? EAfterDeployment496::FollowingDrawn : EAfterDeployment496::AfterDraw) &&
             DrawDecision.Equals(TEXT("select_tempting_target_objective"), ESearchCase::CaseSensitive);
     }
     FString Session, Game, Viewer, Hash, Cursor, Request, Digest, CreatedAt;
@@ -375,39 +379,30 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     // Only one hand can be masked on a given projection.
     FString WithoutMaskedHand;
     bool bConfirmedRedraw = false;
-    bool CanChooseBeacon() const
-    {
-        return AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw &&
-            Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
-            DrawDecision.Equals(TEXT("select_beacon_unit"), ESearchCase::CaseSensitive) &&
-            BeaconUnit.IsEmpty() && !IssuedOptions.IsEmpty();
-    }
-    bool CanChooseGuard() const
-    {
-        return AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw &&
-            Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
-            DrawDecision.Equals(TEXT("select_burden_of_trust_guard"), ESearchCase::CaseSensitive) &&
-            !IssuedOptions.IsEmpty();
-    }
-    // B can observe progress without seeing the selection. Preserve only the
-    // witnessed public IDs for A's next result, never an actionable offer.
-    TArray<FString> UnconfirmedTargetIds;
-    bool bTargetResolved = false;
-    bool CanTarget() const
-    {
-        return AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw &&
-            Viewer.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
-            DrawDecision.Equals(TEXT("select_tempting_target_objective"), ESearchCase::CaseSensitive) &&
-            !IssuedOptions.IsEmpty() && TargetObjective.IsEmpty();
-    }
-    bool CanWhenDrawn() const
+    bool HasCardRows(const TCHAR* Kind, bool bOpponent = false) const
     {
         const auto& Hand = DecisionHand();
         return (FollowingHand ? AfterDeployment == EAfterDeployment496::FollowingDrawn :
                 AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw) &&
-            Viewer.Equals(CardOwner(), ESearchCase::CaseSensitive) &&
-            DrawDecision.Equals(TEXT("resolve_tactical_secondary_when_drawn"), ESearchCase::CaseSensitive) &&
+            Viewer.Equals(CardOwner(), ESearchCase::CaseSensitive) != bOpponent &&
+            DrawDecision.Equals(Kind, ESearchCase::CaseSensitive) &&
             !Hand.PendingMission.IsEmpty() && !Hand.IssuedOptions.IsEmpty();
+    }
+    bool CanChooseBeacon() const
+    {
+        return HasCardRows(TEXT("select_beacon_unit")) && DecisionHand().BeaconUnit.IsEmpty();
+    }
+    bool CanChooseGuard() const
+    {
+        return HasCardRows(TEXT("select_burden_of_trust_guard"));
+    }
+    bool CanTarget() const
+    {
+        return HasCardRows(TEXT("select_tempting_target_objective"), true) && DecisionHand().TargetObjective.IsEmpty();
+    }
+    bool CanWhenDrawn() const
+    {
+        return HasCardRows(TEXT("resolve_tactical_secondary_when_drawn"));
     }
     bool HasIssuedChoice() const
     {
@@ -19934,7 +19929,7 @@ static bool OpeningCards496(const FObject& View, const FObject& Request, FLiveCo
         Setup.WithoutMaskedHand = OfferDigest(Rest);
         if (Setup.WithoutMaskedHand.IsEmpty()) { return false; }
     }
-    if (!bFollowing) { Setup.bTargetResolved = !Setup.TargetObjective.IsEmpty(); }
+    Inventory.bTargetResolved = !Inventory.TargetObjective.IsEmpty();
     return true;
 }
 
@@ -21220,7 +21215,9 @@ static bool CurrentKeep(const FLiveCoreState& State, const FLiveCoreScoutDeliver
     if (Row.OfferedUnit || Row.bShowShootingUnitId || Row.ReserveMovement || Row.ReserveFigures ||
         !Row.SkippedShootingUnitIds.IsEmpty()) { return false; }
     const auto& Turn = State.BattleTurn;
-    const auto& Owner = State.OpeningTacticalOwner;
+    // The viewer may have their own hand on the HUD and be choosing
+    // an objective for the other hand. Bind the turn to the latter.
+    const FString Owner = State.Setup496 ? FString(State.Setup496->CardOwner()) : State.OpeningTacticalOwner;
     const auto& Kind = State.RequestType;
     const bool bDecline = Exact(Kind, Replacement) || Exact(Kind, NewOrders);
     if (State.Setup496)
@@ -21234,7 +21231,8 @@ static bool CurrentKeep(const FLiveCoreState& State, const FLiveCoreScoutDeliver
     }
     return Delivery.Keep && DisplayedHandMatches(State, *Delivery.Keep) && !Delivery.bOverwatchDecline &&
         (State.Setup496 ? State.Setup496->HasIssuedChoice() && Exact(Kind, State.Setup496->DrawDecision) &&
-            Exact(Owner, State.Setup496->CardOwner()) && Exact(Delivery.Actor, State.Setup496->Viewer) :
+            Exact(State.OpeningTacticalOwner, State.Setup496->HasCards() && Exact(State.ViewerPlayerId, TEXT("player-a")) ?
+                TEXT("player-a") : State.Setup496->CardOwner()) && Exact(Delivery.Actor, State.Setup496->Viewer) :
             SupportsDraw(Delivery.FixedPair, Owner)) &&
         (State.Setup496 ? CurrentPoints496(State, *State.Setup496) : OpeningPoints(State, RoundOnePoints(Owner))) &&
         Turn && Turn == Delivery.Turn && Turn->Round == 1 &&
@@ -22971,23 +22969,36 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         !Opening495::StandardRosters(State, !bDeployment) ||
         !Array(View, TEXT("public_army_rosters"), Rosters) || Rosters->Num() != 2 ||
         !Roster((*Rosters)[0]->AsObject()) || !Roster((*Rosters)[1]->AsObject())) { return false; }
-    const bool bConfirmTarget = Opponent && Exact(Current->Viewer, TEXT("player-a")) &&
-        Exact(Opponent->Viewer, TEXT("player-b")) && !Opponent->TargetObjective.IsEmpty() &&
-        Exact(Opponent->Game, Current->Game) && Exact(Opponent->Session, Current->Session);
     if (!Opening495::Read(View, Models, Current->Game, Choices, State, nullptr, &Current.Get()) ||
-        !Missions(View, Choices, *Current) ||
-        (bConfirmTarget && !Exact(Current->TargetObjective, Opponent->TargetObjective))) { return false; }
-    if (Prior && Exact(Current->Viewer, TEXT("player-b")) && Exact(Prior->Viewer, Current->Viewer) &&
-        Exact(Prior->Session, Current->Session) && Exact(Prior->Game, Current->Game))
+        !Missions(View, Choices, *Current)) { return false; }
+    const bool bViewerB = Exact(Current->Viewer, TEXT("player-b"));
+    // Only the mission owner receives the selected objective from Core.
+    // Match that payload against the other viewer's acknowledged answer.
+    // Never copy it back into a viewer who did not submit the choice.
+    if (Opponent && !Exact(Opponent->Viewer, Current->Viewer) &&
+        Exact(Opponent->Game, Current->Game) && Exact(Opponent->Session, Current->Session))
     {
-        Current->TargetObjective = Prior->TargetObjective;
-        const bool bPending = Current->IsOpeningTarget();
-        if (Prior->bTargetResolved && bPending) { return false; }
-        Current->bTargetResolved = Prior->bTargetResolved || (Prior->CanTarget() && !bPending);
-        if (Current->bTargetResolved && Current->TargetObjective.IsEmpty() &&
-            (!Opponent || Opponent->TargetObjective.IsEmpty()))
+        const auto* Sent = Opponent->HandFor(bViewerB);
+        const auto* Received = Current->HandFor(bViewerB);
+        if (Sent && !Sent->TargetObjective.IsEmpty() &&
+            (!Received || !Exact(Received->TargetObjective, Sent->TargetObjective))) { return false; }
+    }
+    if (Prior && Exact(Prior->Viewer, Current->Viewer) && Exact(Prior->Session, Current->Session) &&
+        Exact(Prior->Game, Current->Game))
+    {
+        const auto* Before = Prior->HandFor(!bViewerB);
+        if (Before && Current->HandFor(!bViewerB))
         {
-            Current->UnconfirmedTargetIds = Prior->CanTarget() ? Prior->IssuedOptions : Prior->UnconfirmedTargetIds;
+            FLiveCoreHand496& Other = bViewerB ? static_cast<FLiveCoreHand496&>(Current.Get()) : *Current->FollowingHand;
+            const bool bPending = Current->IsTarget(!bViewerB);
+            if (Before->bTargetResolved && bPending) { return false; }
+            Other.TargetObjective = Before->TargetObjective;
+            Other.bTargetResolved = Before->bTargetResolved || (Prior->CanTarget() && !bPending);
+            const auto* Witness = Opponent ? Opponent->HandFor(!bViewerB) : nullptr;
+            if (Other.bTargetResolved && Other.TargetObjective.IsEmpty() && (!Witness || Witness->TargetObjective.IsEmpty()))
+            {
+                Other.UnconfirmedTargetIds = Prior->CanTarget() ? Before->IssuedOptions : Before->UnconfirmedTargetIds;
+            }
         }
     }
     if (Prior && Exact(Current->Viewer, Prior->Viewer))
@@ -23059,14 +23070,23 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
 static void CarryTargetObservation(TSharedPtr<const FLiveCoreSetup496>& Next,
     const TSharedPtr<const FLiveCoreSetup496>& Previous)
 {
-    if (!Next || !Previous || Next->bTargetResolved || Next->IsOpeningTarget() ||
-        (!Previous->bTargetResolved && !Previous->IsOpeningTarget()) ||
-        (!Next->Digest.IsEmpty() && Exact(Next->Viewer, TEXT("player-a"))) ||
-        !Exact(Next->Viewer, Previous->Viewer) || !Exact(Next->Session, Previous->Session) ||
-        !Exact(Next->Game, Previous->Game) || Next->Revision < Previous->Revision) { return; }
-    auto Updated = MakeShared<FLiveCoreSetup496>(*Next);
-    Updated->bTargetResolved = true;
-    Next = Updated;
+    if (!Next || !Previous || !Exact(Next->Viewer, Previous->Viewer) ||
+        !Exact(Next->Session, Previous->Session) || !Exact(Next->Game, Previous->Game) ||
+        Next->Revision < Previous->Revision) { return; }
+    for (const bool bFollowing : {false, true})
+    {
+        const auto* Before = Previous->HandFor(bFollowing);
+        const auto* After = Next->HandFor(bFollowing);
+        if ((After && After->bTargetResolved) || Next->IsTarget(bFollowing) ||
+            (!Previous->IsTarget(bFollowing) && (!Before || !Before->bTargetResolved)) ||
+            (!Next->Digest.IsEmpty() && Exact(Next->Viewer, bFollowing ? TEXT("player-b") : TEXT("player-a"))))
+        { continue; }
+        auto Updated = MakeShared<FLiveCoreSetup496>(*Next);
+        if (bFollowing && !Updated->FollowingHand) { Updated->FollowingHand.Emplace(); }
+        FLiveCoreHand496& Hand = bFollowing ? *Updated->FollowingHand : static_cast<FLiveCoreHand496&>(*Updated);
+        Hand.bTargetResolved = true;
+        Next = Updated;
+    }
 }
 
 // A direct reopen can disclose a source selection even if this client
@@ -23097,8 +23117,10 @@ static bool AdvancesBattle(const FLiveCoreSetup496& Next, const FLiveCoreSetup49
         !Exact(Next.Session, Earlier.Session) || !Exact(Next.Game, Earlier.Game) ||
         Next.Revision <= Earlier.Revision || !DistinctCheckpoint(Next, Earlier) ||
         (Next.Digest.IsEmpty() && Earlier.Digest.IsEmpty() && !Exact(Next.CreatedAt, Earlier.CreatedAt))) { return false; }
-    if (Next.IsOpeningTarget() &&
-        (Earlier.bTargetResolved || Earlier.IsOpeningTarget())) { return false; }
+    const bool bFollowing = Next.AfterDeployment == EAfterDeployment496::FollowingDrawn;
+    const auto* Before = Earlier.HandFor(bFollowing);
+    if (Next.IsTarget(bFollowing) &&
+        ((Before && Before->bTargetResolved) || Earlier.IsTarget(bFollowing))) { return false; }
     // BattleStatus validates the decision kind, actor and masked shape.
     return !Next.Request.IsEmpty() ||
         (Exact(Next.DrawDecision, Opening495::HiddenType) && !Earlier.Request.IsEmpty());
@@ -23165,7 +23187,7 @@ static bool FollowsBattleDecision(const FLiveCoreSetup496& Next, const FLiveCore
         // Viewer revisions cannot be compared. Match each player's own
         // checkpoint separately and require the full public records below.
         return Next.AfterDeployment >= Earlier.AfterDeployment && DistinctCheckpoint(Next, Earlier) &&
-            (!Earlier.bTargetResolved || !Next.IsOpeningTarget());
+            (!Earlier.bTargetResolved || !Next.IsTarget(false));
     }
     return Exact(Next.DrawDecision, Earlier.DrawDecision);
 }
@@ -23270,7 +23292,7 @@ static bool RetainedHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
     {
         // Both full views expose the same public Target rows. Request
         // aliases and row order are viewer-local. A receipt has no rows.
-        if (!bFollowing && Earlier.IsOpeningTarget() && Next.IsOpeningTarget() &&
+        if (Earlier.IsTarget(bFollowing) && Next.IsTarget(bFollowing) &&
             !Previous.IssuedOptions.IsEmpty() && !Current.IssuedOptions.IsEmpty() &&
             (Current.IssuedOptions.Num() != Previous.IssuedOptions.Num() ||
                 Current.IssuedOptions.ContainsByPredicate([&](const FString& Id) { return !Earlier.Offers(Id); })))
@@ -23353,40 +23375,57 @@ static bool RetainedHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
     {
         if (!Current.GuardChoices.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Choice); })) { return false; }
     }
-    if (bProgress && Earlier.CanChooseGuard() && !Current.GuardChoices.ContainsByPredicate(
+    const bool bAnswered = bProgress && Earlier.FollowingHand.IsSet() == bFollowing;
+    if (bAnswered && Earlier.CanChooseGuard() && !Current.GuardChoices.ContainsByPredicate(
         [&](const FString& Choice) { return Earlier.Offers(Choice); })) { return false; }
-    if (bProgress && Earlier.CanChooseBeacon() && !Earlier.Offers(TEXT("beacon:") + Current.BeaconUnit)) { return false; }
+    if (bAnswered && Earlier.CanChooseBeacon() && !Earlier.Offers(TEXT("beacon:") + Current.BeaconUnit)) { return false; }
     return true;
+}
+
+// Match a public objective to the owner's next complete record, even
+// when a header or the other player witnessed the offer first.
+static bool MatchesSelections(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier, bool bFollowing)
+{
+    const auto* Current = Next.HandFor(bFollowing);
+    const auto* Before = Earlier.HandFor(bFollowing);
+    const bool bOwner = Exact(Next.Viewer, bFollowing ? TEXT("player-b") : TEXT("player-a"));
+    const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
+    const bool bPending = Next.IsTarget(bFollowing);
+    if (bOwner && !Next.Digest.IsEmpty() && Earlier.IsTarget(bFollowing) && !bPending &&
+        (!Current || Current->TargetObjective.IsEmpty() || (Before && !Before->IssuedOptions.IsEmpty() &&
+            !Earlier.Offers(TEXT("tempting:") + Current->TargetObjective)))) { return false; }
+    if (!Before) { return true; }
+    // A second interrupted read can already owe an objective even
+    // though neither header carries a hand. CarryTargetObservation
+    // transfers that obligation after the header passes this check.
+    if (!Current)
+    {
+        return !Before->HasCards() && (!Before->bTargetResolved ||
+            (Next.Digest.IsEmpty() && Next.AfterDeployment == EAfterDeployment496::FollowingDrawn && !bPending));
+    }
+    if (bOwner && !Before->UnconfirmedTargetIds.IsEmpty() &&
+        !Before->UnconfirmedTargetIds.ContainsByPredicate([&](const FString& Id)
+        { return Exact(Id, TEXT("tempting:") + Current->TargetObjective); })) { return false; }
+    if ((Before->bInitialDrawReceipt && bSameViewer && Next.Revision == Earlier.Revision &&
+        (Current->bTargetResolved || !Current->BeaconUnit.IsEmpty() ||
+        !Current->GuardChoices.IsEmpty() || !Current->DiscardedSources.IsEmpty())) ||
+        (Before->bTargetResolved && !Current->bTargetResolved &&
+            (bPending || (!Next.Digest.IsEmpty() && (bOwner || bSameViewer))))) { return false; }
+    return Before->TargetObjective.IsEmpty() || (!bOwner && !bSameViewer) ||
+        Exact(Current->TargetObjective, Before->TargetObjective);
 }
 
 static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    // Either viewer can see public progress first, including after a
-    // private answer on another client. The viewer's paired read and
-    // previous checkpoint still have to agree. Once public, the request
-    // cannot be concealed or replaced by the other viewer.
+    // A public target can advance on the other client. Require its
+    // confirmed marker on the owner view. The actor can also observe the
+    // advance without seeing the marker, but cannot invent a selection.
     if (Earlier.AfterDeployment == EAfterDeployment496::FollowingDrawn &&
         Next.AfterDeployment == Earlier.AfterDeployment && !Exact(Next.Viewer, Earlier.Viewer) &&
-        IsPublicPrompt(Earlier.DrawDecision) &&
+        IsPublicPrompt(Earlier.DrawDecision) && !Earlier.IsTarget(true) &&
         (!Exact(Earlier.DrawDecision, Next.DrawDecision) || !Exact(Earlier.MovementActor, Next.MovementActor)))
     { return false; }
-    // A public objective request can advance between any two reads. Its
-    // actual selection must be present on A's next complete post-choice view.
-    if (!Next.Digest.IsEmpty() && Exact(Next.Viewer, TEXT("player-a")) &&
-        Earlier.IsOpeningTarget() && !Next.IsOpeningTarget() &&
-        (Next.TargetObjective.IsEmpty() || (!Earlier.IssuedOptions.IsEmpty() &&
-            !Earlier.Offers(TEXT("tempting:") + Next.TargetObjective)))) { return false; }
-    if (Exact(Next.Viewer, TEXT("player-a")) && !Earlier.UnconfirmedTargetIds.IsEmpty() &&
-        !Earlier.UnconfirmedTargetIds.ContainsByPredicate([&](const FString& Id)
-        { return Exact(Id, TEXT("tempting:") + Next.TargetObjective); })) { return false; }
-    if ((Earlier.bInitialDrawReceipt && Next.Revision == Earlier.Revision &&
-        (Next.bTargetResolved || !Next.BeaconUnit.IsEmpty() ||
-        !Next.GuardChoices.IsEmpty() || !Next.DiscardedSources.IsEmpty())) ||
-        (Earlier.bTargetResolved && !Next.bTargetResolved &&
-            (Next.IsOpeningTarget() || (!Next.Digest.IsEmpty() &&
-             (Exact(Next.Viewer, TEXT("player-a")) || Exact(Next.Viewer, Earlier.Viewer)))))) { return false; }
-    if (!Earlier.TargetObjective.IsEmpty() && (Exact(Next.Viewer, TEXT("player-a")) ||
-        Exact(Next.Viewer, Earlier.Viewer)) && !Exact(Next.TargetObjective, Earlier.TargetObjective)) { return false; }
+    if (!MatchesSelections(Next, Earlier, false) || !MatchesSelections(Next, Earlier, true)) { return false; }
     if (!Next.Digest.IsEmpty())
     {
         if (!NewPaymentEvidence(Next, Earlier)) { return false; }
@@ -27429,10 +27468,10 @@ FString FLiveCoreState::OpeningTacticalSummary() const
     return Summary;
 }
 
-FString FLiveCoreState::TemptingObjective496() const
+FString FLiveCoreState::TemptingObjective496(bool bFollowing) const
 {
-    return Setup496 && Exact(Setup496->Viewer, ViewerPlayerId) && Setup496->DrawSources.Contains(TEXT("a-tempting-target")) ?
-        Setup496->TargetObjective : FString();
+    const auto* Hand = Setup496 && Exact(Setup496->Viewer, ViewerPlayerId) ? Setup496->HandFor(bFollowing) : nullptr;
+    return Hand && Hand->DrawSources.Contains(TEXT("a-tempting-target")) ? Hand->TargetObjective : FString();
 }
 
 FString FLiveCoreState::OpeningScoutShockSummary() const
@@ -27841,12 +27880,11 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
             {
                 using namespace LiveCoreProtocol::Opening495;
                 const auto& Kind = Setup496->DrawDecision;
+                if (Setup496->DecisionHand().CardPrompt) { return Setup496->DecisionHand().CardPrompt; }
                 if (Exact(Kind, HiddenType))
                 { return FLiveCoreActionPrompt{TEXT("Private choice"), TEXT("Player B has a private decision. Read only.")}; }
-                const TCHAR* Title = Exact(Kind, WhenDrawn) ? TEXT("When Drawn") :
-                    Exact(Kind, Tempting) ? TEXT("A Tempting Target") : Exact(Kind, Beacon) ? TEXT("Beacon") :
-                    Exact(Kind, Guard) ? TEXT("Burden of Trust") : Exact(Kind, LiveCoreProtocol::Opening495::NewOrders) ? TEXT("New Orders") :
-                    TEXT("Tactical replacement");
+                const TCHAR* Title = Exact(Kind, LiveCoreProtocol::Opening495::NewOrders) ?
+                    TEXT("New Orders") : TEXT("Tactical replacement");
                 return FLiveCoreActionPrompt{Title, Exact(Setup496->MovementActor, TEXT("player-a")) ?
                     TEXT("Player A chooses next. Read only. Open Session to review missions.") :
                     TEXT("Player B chooses next. Read only. Open Session to review missions.")};
@@ -27958,7 +27996,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
         { return FLiveCoreActionPrompt{TEXT("Beacon"), TEXT("Choose the unit that will carry the Beacon.")}; }
         if (Exact(RequestType, Guard))
         {
-            if (Setup496 && !Setup496->IssuedOptions.ContainsByPredicate(
+            if (Setup496 && !Setup496->DecisionHand().IssuedOptions.ContainsByPredicate(
                 [](const FString& Id) { return Id.StartsWith(TEXT("skip:"), ESearchCase::CaseSensitive); }))
             { return FLiveCoreActionPrompt{TEXT("Burden of Trust"), TEXT("Choose a unit to guard this objective.")}; }
             return FLiveCoreActionPrompt{TEXT("Burden of Trust"), Options.Num() == 1 ?
@@ -30629,7 +30667,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         const bool bPlace = bTyped && !Retained.bBattleDecision;
         const bool bPass = Retained.bCompleteSetupPass || Retained.bBattleDecision;
         const bool bCheckJournal = bReserve || bUnit || bPlace || bPass;
-        // The verified status, not a predicted successor, tells B whether
+        // The verified status, not a predicted successor, tells the actor whether
         // the next request is private. BattleStatus enforces its null fields.
         const bool bVisibleNext = bCheckJournal && !(Prior && Prior->CanTarget() && Outcome.Setup496 &&
             Exact(Outcome.Setup496->DrawDecision, LiveCoreProtocol::Opening495::HiddenType));
@@ -30725,7 +30763,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                         Exact(Outcome.Setup496->DrawDecision, LiveCoreProtocol::Opening495::ShootType) &&
                         (!Exact(Prior->MovementActor, Outcome.Setup496->MovementActor) ||
                          Exact(Retained.SetupBattleOption, LiveCoreProtocol::Opening495::CompleteShooting))) ||
-                    (Prior->CanTarget() && Outcome.Setup496->IsOpeningTarget()) ||
+                    (Prior->CanTarget() && Outcome.Setup496->IsTarget(Prior->FollowingHand.IsSet())) ||
                     Outcome.Setup496->ConflictsWithMissions(Prior->ChoiceA) ||
                     (bPlace && Exact(Prior->Selection, Outcome.Setup496->Request)) ||
                     (bVisibleNext && Exact(Prior->Request, Outcome.Setup496->Request)))))))
@@ -31155,7 +31193,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->PlacedPoses = Prior->PlacedPoses;
                 // The receipt omits card payloads. Keep the exact expected
                 // owner marks private until the next complete read.
-                Accepted->bTargetResolved = Prior->CanTarget() || Prior->bTargetResolved;
+                Accepted->bTargetResolved = Prior->bTargetResolved;
+                Accepted->UnconfirmedTargetIds = Prior->UnconfirmedTargetIds;
                 // DrawChoice validated the typed payload against the complete
                 // issued ID. Keep one pending option through submit and retry.
                 const auto& SelectedId = Retained.SetupBattleOption;
@@ -31198,12 +31237,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                         Accepted->PathAction = SelectedId;
                     }
                 }
-                Accepted->TargetObjective = Prior->CanTarget() ?
-                    SelectedId.RightChop(FCString::Strlen(TEXT("tempting:"))) : Prior->TargetObjective;
-                Accepted->BeaconUnit = Prior->CanChooseBeacon() ?
-                    SelectedId.RightChop(FCString::Strlen(TEXT("beacon:"))) : Prior->BeaconUnit;
+                Accepted->TargetObjective = Prior->TargetObjective;
+                Accepted->BeaconUnit = Prior->BeaconUnit;
                 Accepted->GuardChoices = Prior->GuardChoices;
-                if (Prior->CanChooseGuard()) { Accepted->GuardChoices.Add(SelectedId); }
                 Accepted->OriginalCards = Prior->OriginalCards;
                 Accepted->ReplacedSinceHandoff = Prior->ReplacedSinceHandoff;
                 Accepted->ResolvedCards = Prior->ResolvedCards;
@@ -31212,11 +31248,6 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->DiscardResults = Prior->DiscardResults;
                 Accepted->bInitialDrawReceipt = Prior->AfterDeployment == EAfterDeployment496::Battle &&
                     Prior->CanDraw() && Latest->Revision == Outcome.Setup496->Revision;
-                const auto IsTarget = [](const auto& Status)
-                { return Status->IsOpeningTarget(); };
-                if (Exact(ExpectedViewerPlayerId, TEXT("player-a")) && !IsTarget(Latest) &&
-                    (IsTarget(Outcome.Setup496) || Retained.ObservedPasses.ContainsByPredicate(IsTarget)))
-                { Accepted->bTargetResolved = true; }
                 Accepted->PublicHand = Prior->PublicHand;
                 Accepted->DrawSources = Prior->DrawSources;
                 if (Prior->FollowingHand)
@@ -31230,10 +31261,28 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 else if (Prior->CanDraw() && Prior->AfterDeployment == EAfterDeployment496::FollowingCommand &&
                     Latest->Revision == Outcome.Setup496->Revision)
                 { Accepted->FollowingHand.Emplace().bInitialDrawReceipt = true; }
+                // An intermediate receipt or retry header can witness a
+                // target without rows. Require the owner's eventual payload.
+                const bool bOwnerB = Exact(ExpectedViewerPlayerId, TEXT("player-b"));
+                const auto IsTarget = [bOwnerB](const auto& Status) { return Status->IsTarget(bOwnerB); };
+                if (!IsTarget(Latest) && (IsTarget(Outcome.Setup496) || Retained.ObservedPasses.ContainsByPredicate(IsTarget)))
+                {
+                    if (bOwnerB && !Accepted->FollowingHand) { Accepted->FollowingHand.Emplace(); }
+                    FLiveCoreHand496& OwnerHand = bOwnerB ? *Accepted->FollowingHand : static_cast<FLiveCoreHand496&>(*Accepted);
+                    OwnerHand.bTargetResolved = true;
+                }
                 if (Prior->HasIssuedChoice())
                 {
                     FLiveCoreHand496& Hand = Prior->FollowingHand ? *Accepted->FollowingHand :
                         static_cast<FLiveCoreHand496&>(*Accepted);
+                    if (Prior->CanTarget())
+                    {
+                        Hand.TargetObjective = SelectedId.RightChop(FCString::Strlen(TEXT("tempting:")));
+                        Hand.bTargetResolved = true;
+                    }
+                    if (Prior->CanChooseBeacon())
+                    { Hand.BeaconUnit = SelectedId.RightChop(FCString::Strlen(TEXT("beacon:"))); }
+                    if (Prior->CanChooseGuard()) { Hand.GuardChoices.Add(SelectedId); }
                     Hand.bAdvancedPastAnswer = Latest->Revision > Outcome.Setup496->Revision;
                     Hand.SubmittedOption = SelectedId;
                     if (Prior->CanWhenDrawn()) { Hand.SubmittedMission = Prior->DecisionHand().PendingMission; }

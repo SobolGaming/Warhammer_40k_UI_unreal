@@ -16,7 +16,9 @@ In [Shooting](docs/plans/unreal-migration-plan.md#p2-shooter--choose-a-shooter-a
 
 When Core asks B to [draw Tactical missions](docs/plans/unreal-migration-plan.md#p2-drawb--answer-the-following-tactical-draw-on-496), hand off to B. Check the count on the draw button and choose **Submit now** once. Open **Session** to review both players’ disclosed missions. A can read public titles while B’s private prompt stays hidden.
 
-If B sees [When Drawn](docs/plans/unreal-migration-plan.md#p2-whenb--answer-following-when-drawn-choices-on-496), choose one of the displayed answers for the named mission. Core may offer Keep, Shuffle or Discard. Wait for the updated hand. Answer again only if Core presents another choice. B’s other card interactions are still read-only.
+If B sees [When Drawn](docs/plans/unreal-migration-plan.md#p2-whenb--answer-following-when-drawn-choices-on-496), choose one of the displayed answers for the named mission. Core may offer Keep, Shuffle or Discard. Wait for the updated hand. Answer again only if Core presents another choice.
+
+If B draws [a mission with an objective or unit choice](docs/plans/unreal-migration-plan.md#p2-selectb--share-objective-and-unit-choices-on-496), follow the actor shown in **Action**. For A Tempting Target, hand off to A to select an offered objective for B. For Beacon or Burden of Trust, B selects a listed unit or chooses **Skip** when available. Wait for Core to confirm each answer. Check **Session** for the assignments visible to the current player. B’s payment decisions remain read-only.
 
 On 49.6.0 A can choose a Tactical mission to replace or decline when offered. New Orders shows the base CP cost. Check the returned balance and card history for the outcome. Core can advance directly to Movement. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.
 
