@@ -102,7 +102,7 @@ def snapshot(session, viewer, *, after):
                 and all(type(row[key]) is int and row[key] == count and isinstance(row["transactions"], list)
                         and len(row["transactions"]) == count for row in ledgers), "wrong CP or VP")
     require(view["public_stratagem_use_records"] == [], "unexpected stratagem use")
-    units = final_roster(view) if after else fresh.roster(view, False)
+    units = final_roster(view) if after else fresh.initial_roster(view)
     row = dict(viewer=viewer, revision=revision, cursor=cursor, projection=view["projection_state_hash"],
                decision=digest(fresh.decision(request)), roster=digest(units), vp=digest(vp))
     return row, view, units

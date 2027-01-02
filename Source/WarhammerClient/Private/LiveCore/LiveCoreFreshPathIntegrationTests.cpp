@@ -29,7 +29,7 @@ constexpr const TCHAR* Reaction = TEXT("submit_stratagem_target_proposal");
 constexpr const TCHAR* ShootingChoice = TEXT("select_shooting_unit");
 constexpr const TCHAR* CompleteShooting = TEXT("complete_shooting_phase");
 
-// Both profiles start with the same decisions in a client-created game.
+// Each scenario starts with the same decisions in a client-created game.
 // A null option requires a typed submission for the current proposal.
 struct FStep
 {
@@ -57,7 +57,6 @@ constexpr FStep Steps[] = {
 };
 constexpr int32 ActionCount = static_cast<int32>(UE_ARRAY_COUNT(Steps));
 
-// Only the opt-in 49.4 tests continue past the Normal Move.
 constexpr FStep Turn494[] = {
     {A, UnitChoice, DeepStrike},
     {A, TEXT("select_movement_action"), TEXT("remain_stationary")},
@@ -79,7 +78,7 @@ static_assert(TurnActionCount == 21 && RoundActionCount == 25);
 
 enum class EStop
 {
-    NormalMove, OpeningTurn, OpeningRound, Match, HoldFire, Matrix, Split, Resolve, SplitEnd, ReserveShot, ReserveCannon
+    OpeningTurn, OpeningRound, Match, HoldFire, Matrix, Split, Resolve, SplitEnd, ReserveShot, ReserveCannon
 };
 
 bool FiresReserve(EStop Stop)
@@ -249,9 +248,8 @@ bool CurtainClear(const FLiveCoreState& State, const TCHAR* Target)
 class FFreshPathCheck final : public IAutomationLatentCommand
 {
 public:
-    FFreshPathCheck(FAutomationTestBase* InTest, FString InEndpoint, EStop InStop = EStop::NormalMove)
-        : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()), Stop(InStop),
-          bCore494(InStop != EStop::NormalMove)
+    FFreshPathCheck(FAutomationTestBase* InTest, FString InEndpoint, EStop InStop)
+        : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()), Stop(InStop)
     {
         if (Stop == EStop::Match || IncludesHold(Stop)) { Later = RemainingTurns(Stop); }
     }
@@ -275,7 +273,7 @@ public:
         // Bound all 75 choices and readbacks together. Keep the per-command budget separate.
         constexpr double FullMatchSeconds = 30.0 * 60.0;
         const double Budget = Stop == EStop::Match ? FullMatchSeconds :
-            (IncludesReply(Stop) || FiresReserve(Stop)) ? 12.0 * 60.0 : (bCore494 ? 420.0 : 240.0);
+            (IncludesReply(Stop) || FiresReserve(Stop)) ? 12.0 * 60.0 : 420.0;
         if (FPlatformTime::Seconds() - Started > Budget)
         { return Finish(TEXT("Timed out. Discard the disposable game without retrying.")); }
         const auto& State = Session->GetState();
@@ -288,13 +286,12 @@ public:
         if (Id.IsEmpty())
         {
             Id = State.SessionId;
-            // Only the profile-independent HTTP observer is used. Start counting
-            // after creation and administrator start, before any player command.
+            // Count after creation and administrator start, before any player command.
             Requests.Observe(*Session, Id);
             Session->OnChanged.BindLambda([this]() { ObserveChange(); });
         }
-        if (bCore494 && (!Id.StartsWith(TEXT("session-unreal-live-"), ESearchCase::CaseSensitive) ||
-            !FLiveCoreSnap494TestAccess::SameGame(*Session, Id.RightChop(FCString::Strlen(TEXT("session-"))))))
+        if (!Id.StartsWith(TEXT("session-unreal-live-"), ESearchCase::CaseSensitive) ||
+            !FLiveCoreSnap494TestAccess::SameGame(*Session, Id.RightChop(FCString::Strlen(TEXT("session-")))))
         { return Finish(TEXT("Expected the original client-created game.")); }
         if (!Same(State.SessionId, Id) || !BoardMatches(State) || Arrival.Offer || !Arrival.Poses.IsEmpty())
         { return Finish(TEXT("Unexpected game, model state or stale arrival review.")); }
@@ -303,7 +300,7 @@ public:
         {
             if (ReceiptStatus != 200 || ReceiptRevision <= Before || ReceiptRevision != State.ProjectionRevision ||
                 Same(State.RequestId, PreviousRequest) ||
-                (bCore494 && !Same(State.LastOutcomeCode, TEXT("command_committed"))) ||
+                !Same(State.LastOutcomeCode, TEXT("command_committed")) ||
                 !State.bLastCommandHasOutcome || !State.bLastCommandAccepted || !State.bLastCommandCommitted ||
                 State.AcceptedActionCount != LocalCount + 1 || Requests.Posts != Completed + 1)
             { return Finish(TEXT("Expected one committed command and its refreshed same-viewer revision.")); }
@@ -363,7 +360,7 @@ public:
             { return Finish(TEXT("Unexpected choice after B fired one Normal rifle.")); }
             Current = &Resolution;
         }
-        if (bCore494 && Completed >= ActionCount)
+        if (Completed >= ActionCount)
         {
             if (!TurnProjection(State, Current))
             { return Finish(TEXT("Unexpected turn, phase, points, model condition or controls.")); }
@@ -409,21 +406,6 @@ public:
             { return HandOff(Same(Viewer, A) ? B : A); }
             if (Completed == TurnActionCount && Stop == EStop::OpeningTurn) { return FinishTurn(State); }
             if (Completed == RoundActionCount && Stop == EStop::OpeningRound) { return FinishRound(State); }
-        }
-        else if (Completed == ActionCount)
-        {
-            if (!Same(State.Phase, TEXT("battle / movement")) || !Same(State.RequestType, UnitChoice) ||
-                State.RequestId.IsEmpty() || State.Deployment || State.Models.Num() != 10 || State.UnplacedModelCount != 4)
-            { return Finish(TEXT("Expected Movement to remain at the next unit choice.")); }
-            if (Same(Viewer, A))
-            {
-                if (!CheckUnits(State, DeepStrike)) { return Finish(TEXT("Expected only A's original two reserve groups.")); }
-                return HandOff(B);
-            }
-            if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty() ||
-                PlacedUnitRows(State).Num() != 2)
-            { return Finish(TEXT("B must see both squads while waiting for A without A's controls.")); }
-            return Finish(nullptr);
         }
 
         const auto& Next = Current ? Current->Decision : Completed < ActionCount ? Steps[Completed] :
@@ -555,7 +537,7 @@ public:
         else if (!SubmitGroup(State, Same(Next.Request, TEXT("submit_movement_proposal"))))
         { return Finish(TEXT("Expected one matching five-Scout ground submission.")); }
         if (!State.bBusy || !ControlsCleared(State) || Session->CanBeginPlayerHandoff() ||
-            (bCore494 && (Requests.Posts != Completed + 1 || Requests.bUnexpected)))
+            Requests.Posts != Completed + 1 || Requests.bUnexpected)
         { return Finish(TEXT("Dispatch did not retire the previous controls.")); }
         return false;
     }
@@ -1680,7 +1662,7 @@ private:
             State.Models.Num() + State.UnplacedModelCount != 14) { return false; }
         int32 Removed = 0, Lost = 0;
         TArray<int32> Health;
-        const bool bCheckWounds = bCore494 && Completed + (bAwaitingResult ? 1 : 0) >= ActionCount;
+        const bool bCheckWounds = Completed + (bAwaitingResult ? 1 : 0) >= ActionCount;
         for (const auto& Want : Expected)
         {
             const auto* Model = FindModel(State.Models, Want.Id);
@@ -1734,13 +1716,11 @@ private:
             Offer.Action != (bMove ? ELiveCoreGroundAction::NormalMove : ELiveCoreGroundAction::Deployment) ||
             (bMove && (!bA || !Same(State.Phase, TEXT("battle / movement"))))) { return false; }
 
-        const FVector2D Alpha[] = {{2, 50}, {2, 51.8}, {2, 53.6}, {3.8, 50}, {3.8, 51.8}};
-        const FVector2D Beta[] = {{3, 3}, {3, 4.8}, {3, 6.6}, {4.8, 3}, {4.8, 4.8}};
         // Match the standard near-edge formation in prepare_p5_ow_use494.py.
         const FVector2D Alpha494[] = {{1, 43}, {1, 44.8}, {1, 46.6}, {2.8, 43}, {2.8, 44.8}};
         const FVector2D Beta494[] = {{1, 17}, {1, 15.2}, {1, 13.4}, {2.8, 17}, {2.8, 15.2}};
-        const FVector2D* Formation = bCore494 ? (bA ? Alpha494 : Beta494) : (bA ? Alpha : Beta);
-        const FVector2D Offset = bCore494 ? FVector2D(0, -4) : FVector2D(4, 0);
+        const FVector2D* Formation = bA ? Alpha494 : Beta494;
+        const FVector2D Offset(0, -4);
         TArray<FLiveCoreDeploymentPose> Poses;
         TSet<FString> Seen;
         for (const auto& Member : Offer.Members)
@@ -1922,7 +1902,6 @@ private:
     FString Endpoint, Id, PreviousRequest;
     double Started;
     const EStop Stop;
-    const bool bCore494;
     TArray<FMatchStep> Later;
     TSet<FString> AnsweredA, AnsweredB;
     FDeploymentDraft Arrival;
@@ -1960,19 +1939,6 @@ private:
     FBoardHover PreviousHover;
     TOptional<FPlacedUnitRow> PreviousRow;
 };
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFreshPathRealTest,
-    "Warhammer.LiveCore.Deployment.FreshPathSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FLiveCoreFreshPathRealTest::RunTest(const FString& Parameters)
-{
-    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
-    FString Valid, Error;
-    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core493 ||
-        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
-    { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.3.0 on port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFreshPathIntegration::FFreshPathCheck(this, Valid));
-    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFreshTurn494RealTest,

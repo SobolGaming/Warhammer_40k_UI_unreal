@@ -44,8 +44,8 @@ namespace
 class FOverwatchSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FOverwatchSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInCore494 = false, bool bInUse = false)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bCore494(bInCore494), bUse(bInUse)
+    FOverwatchSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInUse)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bUse(bInUse)
     {
         if (bUse) { Step = EStep::PlayerB; }
     }
@@ -76,23 +76,13 @@ public:
             State.Counteroffensive || Requests.bUnexpected || Requests.Posts != (Submitted ? 1 : 0))
         { return Finish(TEXT("Unexpected board, scope or number of commands.")); }
         if (bUse) { return CheckUse(State); }
-        if (bCore494 && (!State.PublicPoints || State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 1 ||
-            State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0))
+        if (!State.PublicPoints || State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 1 ||
+            State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0)
         { return Finish(TEXT("Expected both players to retain one CP and zero VP.")); }
         if (Step == EStep::Accepted || Step == EStep::Returned) { return CheckShooting(State); }
         if (!State.Options.IsEmpty() || State.AcceptedActionCount != 0)
         { return Finish(TEXT("Unexpected options or accepted action.")); }
 
-        if (Step == EStep::Rejected)
-        {
-            if (!State.bUnknown || State.bCanReconcile || State.bLastCommandHasOutcome || State.Overwatch ||
-                State.LastHttpStatus != 400 || State.LastOutcomeCode != TEXT("canonical_schema_invalid") ||
-                !State.Error.Contains(TEXT("$.submission")) || State.SessionRevision != Original->Revision ||
-                !Warhammer::LiveCore::ShowDeclineSnapshot(State, Id, TEXT("player-b"), SubmittedVersion) ||
-                Warhammer::LiveCore::CanInspect(State) || Session->CanBeginPlayerHandoff() || Session->DeclineStratagem(*Original))
-            { return Finish(TEXT("Expected a retained unresolved decline and the specific Core 49.3 schema error.")); }
-            return Finish(nullptr);
-        }
         if (State.bUnknown || !State.Error.IsEmpty() || State.UnplacedModelCount != 4 ||
             State.RequestType != TEXT("submit_stratagem_target_proposal"))
         { return Finish(TEXT("Missing end-of-Movement reaction.")); }
@@ -108,7 +98,7 @@ public:
             return false;
         }
         if (State.ViewerPlayerId != TEXT("player-b") || !State.Overwatch ||
-            State.Overwatch->bDiagnostic == bCore494 || State.DecisionPresentation != ELiveCoreDecisionPresentation::Overwatch)
+            State.Overwatch->bDiagnostic || State.DecisionPresentation != ELiveCoreDecisionPresentation::Overwatch)
         { return Finish(TEXT("B did not receive the expected version of the offer.")); }
         if (Step == EStep::PlayerB)
         {
@@ -126,12 +116,12 @@ public:
         if (!State.bBusy || State.CurrentDecline() || !State.RequestId.IsEmpty() || State.PublicPoints ||
             Requests.Posts != 1 || Session->DeclineStratagem(*Submitted) || Session->CanBeginPlayerHandoff())
         { return Finish(TEXT("The pending command must prevent further choices.")); }
-        Step = bCore494 ? EStep::Accepted : EStep::Rejected;
+        Step = EStep::Accepted;
         return false;
     }
 
 private:
-    enum class EStep { PlayerA, PlayerB, Refreshed, ReturnB, Rejected, Accepted, Returned };
+    enum class EStep { PlayerA, PlayerB, Refreshed, ReturnB, Accepted, Returned };
 
     bool Handoff(const FLiveCoreState& State, EStep Next)
     {
@@ -274,7 +264,6 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     double Started;
-    bool bCore494;
     bool bUse;
     int32 ReceiptStatus = -1;
     FLiveCoreStratagemReview Review;
@@ -288,21 +277,6 @@ private:
 };
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchRealTest,
-    "Warhammer.LiveCore.Reaction.OverwatchSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FLiveCoreOverwatchRealTest::RunTest(const FString& Parameters)
-{
-    const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P4RX_DISPOSABLE_SESSION"));
-    const FString Prefix = TEXT("session-p4rx-");
-    FGuid Suffix;
-    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core493 ||
-        !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
-        !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
-    { AddError(TEXT("Prepare a fresh disposable Fire Overwatch game on loopback port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FOverwatchSessionCheck(this, Id));
-    return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatch494RealTest,
     "Warhammer.LiveCore.Reaction.OverwatchDecline494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FLiveCoreOverwatch494RealTest::RunTest(const FString& Parameters)
@@ -314,7 +288,7 @@ bool FLiveCoreOverwatch494RealTest::RunTest(const FString& Parameters)
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
     { AddError(TEXT("Select Core 49.4.0 and prepare a fresh Overwatch game on loopback port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FOverwatchSessionCheck(this, Id, true));
+    ADD_LATENT_AUTOMATION_COMMAND(FOverwatchSessionCheck(this, Id, /*bInUse=*/false));
     return true;
 }
 
@@ -329,7 +303,7 @@ bool FLiveCoreOverwatchUse494RealTest::RunTest(const FString& Parameters)
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
     { AddError(TEXT("Select Core 49.4.0 and prepare a fresh Fire Overwatch use on loopback port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FOverwatchSessionCheck(this, Id, true, true));
+    ADD_LATENT_AUTOMATION_COMMAND(FOverwatchSessionCheck(this, Id, /*bInUse=*/true));
     return true;
 }
 #endif

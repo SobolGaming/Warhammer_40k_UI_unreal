@@ -76,7 +76,7 @@ foreach ($suite in 'test_linux_client_package.py','test_e01_boundary.py','test_b
 }
 ```
 
-Select the three 49.6.0 integrations individually. Historical Fight.CounterSession, Reaction.OverwatchSession, Deployment.FreshPathSession, Integration.RectAdvance and Integration.OvalAdvance require their 49.3.0 client revision. The entire Integration prefix includes retired cases.
+Select the three 49.6.0 integrations individually. Historical Fight.CounterSession, Reaction.OverwatchSession, Deployment.FreshPathSession, Integration.RectAdvance and Integration.OvalAdvance require their 49.3.0 client revision. Current source removes those five registrations. Follow the [current selection](../plans/unreal-migration-plan.md#select-the-cases-before-testing) when testing a newer build.
 
 Use the player candidate for these tests and for the Editor, package and graphical checks below. Keep results separate from host-only evidence.
 

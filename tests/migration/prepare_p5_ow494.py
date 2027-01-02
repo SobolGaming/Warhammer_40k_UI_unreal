@@ -106,7 +106,7 @@ def start():
 
 
 def offer(view):
-    p4.check_reaction(view, require_offer=True)
+    p4.check_reaction(view)
     request, proposal = view["pending_decision"], view["pending_proposal"]
     payload, catalog = request["payload"], proposal["catalog_record"]
     definition, ctx = catalog["definition"], proposal["context"]
