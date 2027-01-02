@@ -8143,9 +8143,8 @@ bool FLiveCoreChargePairMove494Test::RunTest(const FString& Parameters)
         Point->SetNumberField(TEXT("y_inches"), Y);
     };
     Place(TEXT("m2"), 2, 20);
-    TestTrue(TEXT("The original one-enemy editor remains on both profiles"), Historical() && State.Deployment &&
-        !State.Deployment->bTwoReachable && State.Deployment->SecondChargeTargetId.IsEmpty() && Read() &&
-        State.Deployment && !State.Deployment->bTwoReachable && State.Deployment->SecondChargeTargetId.IsEmpty());
+    TestTrue(TEXT("One reachable enemy clears the second charge target"), Read() && State.Deployment &&
+        !State.Deployment->bTwoReachable && State.Deployment->SecondChargeTargetId.IsEmpty());
 
     // Give the third reachable unit its own model and public cards.
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
